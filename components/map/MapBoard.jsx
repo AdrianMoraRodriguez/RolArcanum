@@ -4,7 +4,8 @@
 //
 // Coordenadas: píxeles de la imagen original. El zoom solo cambia la vista.
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useMovingLayer } from '../../hooks/useMovingLayer';
 import { colorByKey } from '../../lib/enemies';
 import { conePoints, decodeExplored, exploredAt, isVisibleAt, shapePolygon } from '../../lib/vision';
 
@@ -94,6 +95,8 @@ const MapBoard = forwardRef(function MapBoard({
   const [img, setImg] = useState(null);             // { w, h }
   const [imgError, setImgError] = useState(false);
   const [view, setView] = useState({ x: 0, y: 0, s: 1 });
+  // Durante el desplazamiento o el zoom, capa que mueve la tarjeta gráfica sin redibujar.
+  const moving = useMovingLayer(view);
   const viewRef = useRef(view);
   viewRef.current = view;
   const [drag, setDrag] = useState(null);           // { id, x, y } (ficha o luz)
@@ -133,7 +136,7 @@ const MapBoard = forwardRef(function MapBoard({
       if (!box) return;
       zoomAt(box.width / 2, box.height / 2, factor);
     },
-  }), [fit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [fit]);
 
   // Imagen nueva: se encaja al cargar. Mientras carga, se sigue viendo la anterior.
   const lastUrl = useRef(imageUrl);
@@ -421,10 +424,46 @@ const MapBoard = forwardRef(function MapBoard({
   }
 
   const inv = 1 / view.s; // para que textos y bordes no se escalen con el zoom
+  // Fichas que los jugadores no ven (marca para el DM), calculado una vez por
+  // cambio de fichas o de visión, no en cada movimiento del ratón.
+  const unseenIds = useMemo(() => new Set(isDM && fogOn
+    ? tokens.filter(t => t.kind !== 'pc' && !t.hidden && !isVisibleAt({ x: t.x, y: t.y }, vision)).map(t => t.id)
+    : []), [tokens, vision, isDM, fogOn]);
   const ordered = [...tokens].sort((a, b) => (a.defeated - b.defeated) || (a.id === drag?.id) - (b.id === drag?.id));
   const blur = Math.max(2, (grid?.size || 70) / 8);
   const drawingTool = mode === 'ruler' || mode === 'ping' || (isDM && (mode === 'fog' || mode === 'walls' || mode === 'lights'));
   const showWalls = isDM && (mode === 'walls' || (fogOn && mode === 'fog'));
+  // La niebla (máscara con desenfoque, lo más caro de dibujar) no se rehace al
+  // arrastrar fichas, medir o mover el mapa: solo si cambia lo que se ve.
+  const fogLayer = useMemo(() => (img && fogOn && vision ? (
+
+          <svg width={img.w} height={img.h} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: 40, overflow: 'visible', willChange: 'transform' }}>
+            <defs>
+              <filter id="arcanum-fog-soft" x="-5%" y="-5%" width="110%" height="110%">
+                <feGaussianBlur stdDeviation={blur} />
+              </filter>
+              <clipPath id="arcanum-fog-sight" clipPathUnits="userSpaceOnUse">
+                {(vision.sight || []).map((pts, i) => <path key={`s${i}`} d={pathOf(pts)} />)}
+              </clipPath>
+              <mask id="arcanum-fog" maskUnits="userSpaceOnUse" x="0" y="0" width={img.w} height={img.h}>
+                <rect width={img.w} height={img.h} fill="#fff" />
+                {exploredImg && <image href={exploredImg.url} x="0" y="0" width={exploredImg.w} height={exploredImg.h} preserveAspectRatio="none" />}
+                <g filter="url(#arcanum-fog-soft)">
+                  {vision.polygons.map((pts, i) => <path key={`v${i}`} d={pathOf(pts)} fill="#000" />)}
+                  {vision.lit?.length > 0 && (
+                    <g clipPath="url(#arcanum-fog-sight)">
+                      {vision.lit.map((pts, i) => <path key={`l${i}`} d={pathOf(pts)} fill="#000" />)}
+                    </g>
+                  )}
+                </g>
+                {vision.reveals.map((pts, i) => <path key={`r${i}`} d={pathOf(pts)} fill="#000" />)}
+                {vision.hides.map((pts, i) => <path key={`h${i}`} d={pathOf(pts)} fill="#fff" />)}
+              </mask>
+            </defs>
+            <rect width={img.w} height={img.h} fill={isDM ? 'rgba(18,10,36,0.62)' : '#06050a'} mask="url(#arcanum-fog)" />
+          </svg>
+
+  ) : null), [img, fogOn, vision, exploredImg, blur, isDM]);
 
   return (
     <div
@@ -452,7 +491,7 @@ const MapBoard = forwardRef(function MapBoard({
         </div>
       )}
 
-      <div style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, width: img?.w || 0, height: img?.h || 0 }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, width: img?.w || 0, height: img?.h || 0, willChange: moving ? 'transform' : 'auto' }}>
         {imageUrl && (
           <img
             src={imageUrl} alt="" draggable={false} referrerPolicy="no-referrer"
@@ -477,84 +516,25 @@ const MapBoard = forwardRef(function MapBoard({
           </svg>
         )}
 
-        {/* Fichas */}
+        {/* Fichas (cada una solo se vuelve a dibujar si cambia algo suyo) */}
         {img && ordered.map(t => {
           const remote = remoteDrags[t.id];
-          const pos = drag?.id === t.id ? drag : remote || t;
+          const dragging = drag?.id === t.id;
+          const pos = dragging ? drag : remote || t;
           const d = tokenPx * (t.size || 1);
-          const color = tokenColor(t);
-          const mine = t.kind === 'pc' && t.owner === me;
           const selected = selectedId === t.id;
-          const movable = canMove(t);
-          const unseen = isDM && fogOn && t.kind !== 'pc' && !t.hidden && !isVisibleAt({ x: t.x, y: t.y }, vision);
           return (
-            <div
-              key={t.id}
-              data-token={t.id}
-              title={unseen ? `${t.label} (los jugadores no la ven)` : t.label}
-              style={{
-                position: 'absolute', left: pos.x - d / 2, top: pos.y - d / 2, width: d, height: d,
-                transition: drag?.id === t.id ? 'none' : 'left 0.18s ease-out, top 0.18s ease-out',
-                cursor: mode === 'move' && movable ? 'grab' : 'inherit', zIndex: drag?.id === t.id ? 30 : t.defeated ? 1 : 10,
-                opacity: t.hidden ? 0.5 : 1,
-              }}
-            >
-              <div style={{
-                width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', boxSizing: 'border-box',
-                border: `${Math.max(3, d * 0.06)}px ${t.hidden ? 'dashed' : 'solid'} ${color}`,
-                background: t.image ? `#111 center / cover no-repeat url("${t.image}")` : `radial-gradient(circle at 35% 30%, ${color}, #111)`,
-                boxShadow: selected ? `0 0 0 ${3 * inv}px #fff, 0 0 ${18 * inv}px ${color}` : `0 ${3 * inv}px ${10 * inv}px rgba(0,0,0,0.6)`,
-                filter: t.defeated ? 'grayscale(1) brightness(0.6)' : 'none',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#fff', fontWeight: 800, fontSize: d * 0.34, textShadow: '0 1px 3px rgba(0,0,0,0.8)',
-              }}>
-                {!t.image && initials(t.label)}
-              </div>
-              {t.defeated && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: d * 0.5, pointerEvents: 'none' }}>💀</div>}
-              {t.light?.on && <div style={{ position: 'absolute', right: -d * 0.08, top: -d * 0.08, fontSize: Math.max(10, d * 0.28), pointerEvents: 'none', filter: 'drop-shadow(0 0 4px #fbbf24)' }}>🔥</div>}
-              {mine && !t.defeated && (
-                <div style={{ position: 'absolute', inset: -d * 0.12, borderRadius: '50%', border: `${2 * inv}px solid ${color}`, opacity: 0.7, animation: 'arcanum-mine 2s ease-in-out infinite', pointerEvents: 'none' }} />
-              )}
-              {(d * view.s >= 26 || selected) && <div style={{
-                position: 'absolute', left: '50%', top: '100%', transform: `translate(-50%, ${3 * inv}px) scale(${inv})`, transformOrigin: 'top center',
-                whiteSpace: 'nowrap', padding: '1px 7px', borderRadius: '99px', fontSize: '12px', fontWeight: 700,
-                background: 'rgba(8,6,14,0.82)', color: '#fff', border: `1px solid ${color}`, pointerEvents: 'none',
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-              }}>
-                {t.label}{t.hidden ? ' · oculta' : unseen ? ' · 🌫️' : ''}
-              </div>}
-            </div>
+            <TokenView
+              key={t.id} t={t} x={pos.x} y={pos.y} d={d} inv={inv}
+              mine={t.kind === 'pc' && t.owner === me} selected={selected} dragging={dragging}
+              grab={mode === 'move' && canMove(t)} unseen={unseenIds.has(t.id)}
+              showLabel={d * view.s >= 26 || selected}
+            />
           );
         })}
 
         {/* Niebla: oscuro, explorado en penumbra, visible despejado */}
-        {img && fogOn && vision && (
-          <svg width={img.w} height={img.h} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: 40, overflow: 'visible' }}>
-            <defs>
-              <filter id="arcanum-fog-soft" x="-5%" y="-5%" width="110%" height="110%">
-                <feGaussianBlur stdDeviation={blur} />
-              </filter>
-              <clipPath id="arcanum-fog-sight" clipPathUnits="userSpaceOnUse">
-                {(vision.sight || []).map((pts, i) => <path key={`s${i}`} d={pathOf(pts)} />)}
-              </clipPath>
-              <mask id="arcanum-fog" maskUnits="userSpaceOnUse" x="0" y="0" width={img.w} height={img.h}>
-                <rect width={img.w} height={img.h} fill="#fff" />
-                {exploredImg && <image href={exploredImg.url} x="0" y="0" width={exploredImg.w} height={exploredImg.h} preserveAspectRatio="none" />}
-                <g filter="url(#arcanum-fog-soft)">
-                  {vision.polygons.map((pts, i) => <path key={`v${i}`} d={pathOf(pts)} fill="#000" />)}
-                  {vision.lit?.length > 0 && (
-                    <g clipPath="url(#arcanum-fog-sight)">
-                      {vision.lit.map((pts, i) => <path key={`l${i}`} d={pathOf(pts)} fill="#000" />)}
-                    </g>
-                  )}
-                </g>
-                {vision.reveals.map((pts, i) => <path key={`r${i}`} d={pathOf(pts)} fill="#000" />)}
-                {vision.hides.map((pts, i) => <path key={`h${i}`} d={pathOf(pts)} fill="#fff" />)}
-              </mask>
-            </defs>
-            <rect width={img.w} height={img.h} fill={isDM ? 'rgba(18,10,36,0.62)' : '#06050a'} mask="url(#arcanum-fog)" />
-          </svg>
-        )}
+        {fogLayer}
 
         {/* Los PJ siempre se ven, aunque estén en la niebla */}
         {img && fogOn && !isDM && tokens.filter(t => t.kind === 'pc' && !isVisibleAt({ x: t.x, y: t.y }, vision)).map(t => {
@@ -674,6 +654,48 @@ const MapBoard = forwardRef(function MapBoard({
         @keyframes arcanum-ping { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1); opacity: 0; } }
         @keyframes arcanum-mine { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.08); opacity: 0.25; } }
       `}</style>
+    </div>
+  );
+});
+
+// Una ficha. Con memo: al arrastrar una, las demás no se vuelven a dibujar.
+const TokenView = memo(function TokenView({ t, x, y, d, inv, mine, selected, dragging, grab, unseen, showLabel }) {
+  const color = tokenColor(t);
+  return (
+    <div
+      data-token={t.id}
+      title={unseen ? `${t.label} (los jugadores no la ven)` : t.label}
+      style={{
+        position: 'absolute', left: x - d / 2, top: y - d / 2, width: d, height: d,
+        transition: dragging ? 'none' : 'left 0.18s ease-out, top 0.18s ease-out',
+        cursor: grab ? 'grab' : 'inherit', zIndex: dragging ? 30 : t.defeated ? 1 : 10,
+        opacity: t.hidden ? 0.5 : 1,
+      }}
+    >
+      <div style={{
+        width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', boxSizing: 'border-box',
+        border: `${Math.max(3, d * 0.06)}px ${t.hidden ? 'dashed' : 'solid'} ${color}`,
+        background: t.image ? `#111 center / cover no-repeat url("${t.image}")` : `radial-gradient(circle at 35% 30%, ${color}, #111)`,
+        boxShadow: selected ? `0 0 0 ${3 * inv}px #fff, 0 0 ${18 * inv}px ${color}` : `0 ${3 * inv}px ${10 * inv}px rgba(0,0,0,0.6)`,
+        filter: t.defeated ? 'grayscale(1) brightness(0.6)' : 'none',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: '#fff', fontWeight: 800, fontSize: d * 0.34, textShadow: '0 1px 3px rgba(0,0,0,0.8)',
+      }}>
+        {!t.image && initials(t.label)}
+      </div>
+      {t.defeated && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: d * 0.5, pointerEvents: 'none' }}>💀</div>}
+      {t.light?.on && <div style={{ position: 'absolute', right: -d * 0.08, top: -d * 0.08, fontSize: Math.max(10, d * 0.28), pointerEvents: 'none', filter: 'drop-shadow(0 0 4px #fbbf24)' }}>🔥</div>}
+      {mine && !t.defeated && (
+        <div style={{ position: 'absolute', inset: -d * 0.12, borderRadius: '50%', border: `${2 * inv}px solid ${color}`, opacity: 0.7, animation: 'arcanum-mine 2s ease-in-out infinite', pointerEvents: 'none' }} />
+      )}
+      {showLabel && <div style={{
+        position: 'absolute', left: '50%', top: '100%', transform: `translate(-50%, ${3 * inv}px) scale(${inv})`, transformOrigin: 'top center',
+        whiteSpace: 'nowrap', padding: '1px 7px', borderRadius: '99px', fontSize: '12px', fontWeight: 700,
+        background: 'rgba(8,6,14,0.82)', color: '#fff', border: `1px solid ${color}`, pointerEvents: 'none',
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      }}>
+        {t.label}{t.hidden ? ' · oculta' : unseen ? ' · 🌫️' : ''}
+      </div>}
     </div>
   );
 });

@@ -1,8 +1,9 @@
-export default function NotesButton({ onClick }) {
+export default function NotesButton({ onClick, onPointerEnter }) {
   return (
     <button
       className="fab fab-notes"
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
       title="Mis notas de campaña"
       style={{
         position:'fixed', right:'28px', bottom:'96px', zIndex:30,

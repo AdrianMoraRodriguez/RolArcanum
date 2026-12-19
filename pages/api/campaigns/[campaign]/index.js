@@ -1,4 +1,4 @@
-import { ANY_PLAYER, apiHandler, HttpError, requireMember, requireString, db, check } from '../../../../lib/api';
+import { ANY_PLAYER, apiHandler, HttpError, requireMember, requireString, db, check, forgetAuth } from '../../../../lib/api';
 import { resolveCampaignIcon } from '../../../../lib/wiki';
 import { removePrefix } from '../../../../lib/storage';
 import { publicThemes } from '../../../../lib/themes';
@@ -11,8 +11,10 @@ export default apiHandler({
     const member = await requireMember(req, req.query.campaign);
 
     const campaign = check(
-      await db().from('campaigns').select('id, name, icon_url, created_by, themes, sheet_preset, sheet_template').eq('id', member.campaignId).single()
+      await db().from('campaigns').select('id, name, icon_url, created_by, themes, sheet_preset, sheet_template').eq('id', member.campaignId).maybeSingle()
     );
+    // Recién borrada (y aún recordado como miembro en esta instancia): no existe.
+    if (!campaign) throw new HttpError(404, 'Campaña no encontrada');
     const [members, favorites] = await Promise.all([
       loadMembers(member.campaignId),
       db().from('favorites').select('slug').eq('username', member.username).eq('campaign_id', member.campaignId)
@@ -63,6 +65,7 @@ export default apiHandler({
     // en cascada. Las imágenes de Storage hay que borrarlas a mano.
     await removePrefix(member.campaignId);
     check(await db().from('campaigns').delete().eq('id', member.campaignId));
+    forgetAuth();
     res.status(200).json({ ok: true });
   },
 });

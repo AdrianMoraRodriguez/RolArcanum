@@ -4,6 +4,7 @@
 // Coordenadas: fracciones de la imagen (0–1).
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useMovingLayer } from '../../hooks/useMovingLayer';
 
 const MOVE_SLOP = 6;
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -17,6 +18,8 @@ const WorldBoard = forwardRef(function WorldBoard({
   const [img, setImg] = useState(null);           // { w, h }
   const [imgError, setImgError] = useState(false);
   const [view, setView] = useState({ x: 0, y: 0, s: 1 });
+  // Durante el desplazamiento o el zoom, capa que mueve la tarjeta gráfica sin redibujar.
+  const moving = useMovingLayer(view);
   const viewRef = useRef(view);
   viewRef.current = view;
   const [drag, setDrag] = useState(null);          // { id, x, y } (id 'party' para el grupo)
@@ -49,7 +52,7 @@ const WorldBoard = forwardRef(function WorldBoard({
       const box = boxRef.current?.getBoundingClientRect();
       if (box) zoomAt(box.width / 2, box.height / 2, factor);
     },
-  }), [fit, focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [fit, focus]);
 
   const lastUrl = useRef(imageUrl);
   useEffect(() => {
@@ -220,7 +223,7 @@ const WorldBoard = forwardRef(function WorldBoard({
           style={{
             position: 'absolute', left: 0, top: 0, transformOrigin: '0 0',
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
-            maxWidth: 'none', pointerEvents: 'none', visibility: img ? 'visible' : 'hidden',
+            maxWidth: 'none', pointerEvents: 'none', visibility: img ? 'visible' : 'hidden', willChange: moving ? 'transform' : 'auto',
             boxShadow: '0 20px 80px rgba(0,0,0,0.6)',
           }}
         />

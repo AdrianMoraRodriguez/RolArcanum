@@ -5,6 +5,7 @@
 //   onQuick(id, v)  → cambio de un campo "rápido" fuera del modo edición (se guarda al momento)
 
 import { useState } from 'react';
+import { DragHandle, moveItem, useRowDrag } from '../Reorder';
 
 const S = {
   section: {
@@ -203,6 +204,14 @@ function CardsField({ field, value, canEdit, canEditRows, onSet }) {
     onSet(rows.filter((_, i) => i !== ri));
     setOpen(o => new Set([...o].filter(i => i !== ri).map(i => (i > ri ? i - 1 : i))));
   };
+  const reorder = (from, to) => {
+    if (to < 0 || to >= rows.length || to === from) return;
+    onSet(moveItem(rows, from, to));
+    // Las tarjetas abiertas siguen abiertas en su nuevo sitio.
+    const order = moveItem(rows.map((_, i) => i), from, to);
+    setOpen(o => new Set(order.map((old, i) => (o.has(old) ? i : -1)).filter(i => i >= 0)));
+  };
+  const dnd = useRowDrag(reorder);
   const empty = v => v === '' || v === null || v === undefined;
   const chip = { fontSize: '11.5px', color: 'var(--text-3)', background: 'var(--bg-hover)', border: '1px solid var(--border-card)', borderRadius: '999px', padding: '2px 9px', whiteSpace: 'nowrap' };
 
@@ -223,8 +232,9 @@ function CardsField({ field, value, canEdit, canEditRows, onSet }) {
         {rows.map((r, ri) => {
           const isOpen = open.has(ri);
           return (
-            <div key={ri} style={{ border: '1px solid var(--border-card)', borderRadius: '10px', background: 'var(--bg-card)', overflow: 'hidden' }}>
+            <div key={ri} ref={dnd.rowRef(ri)} style={{ border: '1px solid var(--border-card)', borderRadius: '10px', background: 'var(--bg-card)', overflow: 'hidden', ...dnd.rowStyle(ri) }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', flexWrap: 'wrap' }}>
+                {canEditRows && rows.length > 1 && <DragHandle props={dnd.handleProps(ri)} label={r[title.id] || 'fila'} />}
                 <button type="button" onClick={() => toggle(ri)} aria-expanded={isOpen} aria-label={isOpen ? 'Cerrar' : 'Abrir'}
                   style={{ background: 'none', border: 'none', color: 'var(--text-4)', cursor: 'pointer', fontSize: '12px', width: 22, height: 22, flexShrink: 0, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>▶</button>
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
@@ -293,13 +303,18 @@ function CardsField({ field, value, canEdit, canEditRows, onSet }) {
   );
 }
 
-function TableField({ field, value, canEdit, canEditRows, onSet }) {
-  if (field.layout === 'cards') return <CardsField field={field} value={value} canEdit={canEdit} canEditRows={canEditRows} onSet={onSet} />;
+function TableField(props) {
+  return props.field.layout === 'cards' ? <CardsField {...props} /> : <PlainTableField {...props} />;
+}
+
+function PlainTableField({ field, value, canEdit, canEditRows, onSet }) {
   const rows = Array.isArray(value) ? value : [];
   const cols = field.columns || [];
   const setCell = (ri, cid, v) => onSet(rows.map((r, i) => (i === ri ? { ...r, [cid]: v } : r)));
   const addRow = () => onSet([...rows, Object.fromEntries(cols.map(c => [c.id, c.type === 'number' ? 0 : c.type === 'checkbox' ? false : '']))]);
   const removeRow = ri => onSet(rows.filter((_, i) => i !== ri));
+  const dnd = useRowDrag((from, to) => { if (to >= 0 && to < rows.length && to !== from) onSet(moveItem(rows, from, to)); });
+  const canMove = canEditRows && rows.length > 1;
   const shrink = c => c.type === 'checkbox' || c.type === 'number';
 
   return (
@@ -309,6 +324,7 @@ function TableField({ field, value, canEdit, canEditRows, onSet }) {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13.5px' }}>
           <thead>
             <tr style={{ background: 'var(--bg-hover)' }}>
+              {canMove && <th style={{ width: '1%' }} />}
               {cols.map(c => (
                 <th key={c.id} style={{ textAlign: shrink(c) ? 'center' : 'left', padding: '8px 10px', color: 'var(--text-4)', fontSize: '11.5px', fontWeight: 700, letterSpacing: '0.03em', width: shrink(c) ? '1%' : undefined, whiteSpace: 'nowrap' }}>
                   {c.label}
@@ -319,10 +335,11 @@ function TableField({ field, value, canEdit, canEditRows, onSet }) {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={cols.length + 1} style={{ padding: '12px', color: 'var(--text-6)', textAlign: 'center', fontStyle: 'italic' }}>Vacío</td></tr>
+              <tr><td colSpan={cols.length + 2} style={{ padding: '12px', color: 'var(--text-6)', textAlign: 'center', fontStyle: 'italic' }}>Vacío</td></tr>
             )}
             {rows.map((r, ri) => (
-              <tr key={ri} style={{ borderTop: '1px solid var(--border-card)' }}>
+              <tr key={ri} ref={dnd.rowRef(ri)} style={{ borderTop: '1px solid var(--border-card)', ...dnd.rowStyle(ri) }}>
+                {canMove && <td style={{ padding: '6px 0 6px 6px', width: '1%' }}><DragHandle props={dnd.handleProps(ri)} label="fila" /></td>}
                 {cols.map(c => (
                   <td key={c.id} style={{ padding: '6px 10px', textAlign: shrink(c) ? 'center' : 'left', verticalAlign: 'middle' }}>
                     <Cell column={c} value={r[c.id]} canEdit={canEdit} onSet={v => setCell(ri, c.id, v)} />

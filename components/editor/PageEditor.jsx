@@ -208,7 +208,7 @@ export default function PageEditor({ ctx, mode, slug: editSlug }) {
       if (draft.title) setTitle(draft.title);
       if (draft.content) { contentRef.current = draft.content; setInitialContent(draft.content); setEditorKey(k => k + 1); setDirty(true); }
     } catch { /* sin borrador */ }
-  }, [isNew, router.query.borrador]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isNew, router.query.borrador]);
 
   // En una página nueva, la ruta sigue al título hasta que la toques.
   useEffect(() => {

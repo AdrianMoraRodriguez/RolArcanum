@@ -5,10 +5,13 @@
 
 import { apiHandler, requireMember, db, check } from '../../../../lib/api';
 import { canViewPage, contentForRole, resolveWikiLink, wikiLinkTargets } from '../../../../lib/wiki';
+import { notModified, pagesVersion, sendJsonRaw } from '../../../../lib/pages';
 
 export default apiHandler({
   GET: async (req, res) => {
     const member = await requireMember(req, req.query.campaign);
+    // Sin cambios en las páginas desde la última vez: 304 sin leerlas.
+    if (notModified(req, res, await pagesVersion(member, 'graph'))) return;
     const rows = check(
       await db().from('pages').select('slug, title, visibility, allowed_users, is_index, is_subindex, content')
         .eq('campaign_id', member.campaignId)
@@ -46,7 +49,6 @@ export default apiHandler({
         if (!edges.has(key)) edges.set(key, { source: p.slug, target: to.slug });
       }
     }
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.status(200).json({ nodes, edges: [...edges.values()] });
+    sendJsonRaw(res, { nodes, edges: [...edges.values()] });
   },
 });

@@ -43,7 +43,9 @@ export default apiHandler({
     const url = await signedUrl(imagePath(member.campaignId, name), 3600);
     if (!url) throw new HttpError(404, 'Imagen no encontrada');
 
-    res.setHeader('Cache-Control', 'private, max-age=600');
+    // El enlace dura al menos una hora y se repite: el navegador recuerda la
+    // redirección 50 minutos y la imagen la tiene en caché.
+    res.setHeader('Cache-Control', 'private, max-age=3000');
     res.redirect(302, url);
   },
 });

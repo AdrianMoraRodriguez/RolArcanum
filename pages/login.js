@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { BRAND, BrandScreen, Divider, Emblem, OrnateCard, Wordmark } from '../components/brand/Brand';
 
@@ -175,7 +176,7 @@ export default function Login() {
           fontFamily: BRAND.serif, fontStyle: 'italic', fontSize: '14.5px',
         }}>
           {registerOpen ? (
-            <>¿Aún no tienes cuenta? <a href="/registro" style={{ color: BRAND.goldLight, fontStyle: 'normal', fontWeight: 600 }}>Créala aquí</a></>
+            <>¿Aún no tienes cuenta? <Link href="/registro" style={{ color: BRAND.goldLight, fontStyle: 'normal', fontWeight: 600 }}>Créala aquí</Link></>
           ) : '¿Aún no tienes cuenta? Pídele al DM una invitación.'}
         </p>
       </OrnateCard>

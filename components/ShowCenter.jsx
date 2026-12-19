@@ -9,8 +9,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar, Button, ErrorText, Input, Label, Modal } from './ui';
 import { api } from '../lib/client';
 import { wikiHref } from '../lib/wiki';
+import { onLive, useLive } from '../lib/live';
 
 const POLL_MS = 5000;
+const POLL_LIVE_MS = 30000;
 
 const EXT_BY_TYPE = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const isImageUrl = text => /^https:\/\/\S+$/i.test(String(text || '').trim()) && String(text).trim().length < 2000;
@@ -429,14 +431,19 @@ function ShowReceiver({ ctx }) {
     finally { busyRef.current = false; }
   }, [base, sinceKey, push]);
 
-  // Cada pocos segundos mientras la pestaña está a la vista, y al volver a ella.
+  // Con tiempo real, el servidor avisa al momento y solo se pregunta de vez en
+  // cuando por si se perdió algún aviso; sin él, cada pocos segundos. Siempre
+  // mientras la pestaña está a la vista, y al volver a ella.
+  const live = useLive(campaignId);
+  const every = live.status === 'live' ? POLL_LIVE_MS : POLL_MS;
+  useEffect(() => onLive(event => { if (event === 'show' || event === 'resync') poll(); }), [poll]);
   useEffect(() => {
     poll();
-    const t = setInterval(() => { if (document.visibilityState === 'visible') poll(); }, POLL_MS);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') poll(); }, every);
     const onVisible = () => { if (document.visibilityState === 'visible') poll(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible); };
-  }, [poll]);
+  }, [poll, every]);
 
   // ?ensenar=<id> (desde la notificación).
   useEffect(() => {

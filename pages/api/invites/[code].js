@@ -1,4 +1,4 @@
-import { apiHandler, HttpError, requireUser, db, check } from '../../../lib/api';
+import { apiHandler, HttpError, requireUser, db, check, forgetAuth } from '../../../lib/api';
 import { getSession } from '../../../lib/session';
 import { inviteErrorMessage } from '../../../lib/invites';
 
@@ -47,6 +47,7 @@ export default apiHandler({
       p_username: username,
     });
     if (error) throw new HttpError(400, inviteErrorMessage(error.message));
+    forgetAuth(username);
     res.status(200).json({ campaignId: data });
   },
 });

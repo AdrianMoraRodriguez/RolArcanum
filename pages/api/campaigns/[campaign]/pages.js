@@ -1,6 +1,6 @@
 import { apiHandler, requireMember, db, check } from '../../../../lib/api';
 import { canViewPage, contentForRole, resolveWikiLink, wikiLinkTargets } from '../../../../lib/wiki';
-import { PAGE_META_COLUMNS, pageMeta } from '../../../../lib/pages';
+import { PAGE_META_COLUMNS, notModified, pageMeta, pagesVersion, sendJsonRaw } from '../../../../lib/pages';
 
 // Lista de páginas que el usuario puede ver (sin el contenido), con la
 // primera imagen de cada una para las cuadrículas de fotos y, en índices y
@@ -8,6 +8,8 @@ import { PAGE_META_COLUMNS, pageMeta } from '../../../../lib/pages';
 export default apiHandler({
   GET: async (req, res) => {
     const member = await requireMember(req, req.query.campaign);
+    // Si el navegador ya tiene esta versión de la lista, 304 sin leer la wiki.
+    if (notModified(req, res, await pagesVersion(member, 'pages'))) return;
 
     const rows = check(
       await db()
@@ -35,7 +37,6 @@ export default apiHandler({
       page.collection = { count: children.length, covers: children.filter(c => c.image).slice(0, 4).map(c => c.image) };
     }
 
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.status(200).json({ pages });
+    sendJsonRaw(res, { pages });
   },
 });

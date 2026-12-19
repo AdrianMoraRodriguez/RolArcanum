@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { BRAND, BrandScreen, Divider, Emblem, OrnateCard, Wordmark } from '../components/brand/Brand';
 
@@ -108,7 +109,7 @@ export default function Register() {
         </form>
 
         <p style={{ margin: '22px 0 0', textAlign: 'center', color: 'rgba(241,234,216,0.45)', fontFamily: BRAND.serif, fontStyle: 'italic', fontSize: '14.5px' }}>
-          ¿Ya tienes cuenta? <a href="/login" style={{ color: BRAND.goldLight, fontStyle: 'normal', fontWeight: 600 }}>Entrar</a>
+          ¿Ya tienes cuenta? <Link href="/login" style={{ color: BRAND.goldLight, fontStyle: 'normal', fontWeight: 600 }}>Entrar</Link>
         </p>
       </OrnateCard>
     </BrandScreen>

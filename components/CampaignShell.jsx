@@ -7,15 +7,19 @@ import { useRouter } from 'next/router';
 import { createContext, useContext, useEffect, useState } from 'react';
 import WikiLayout from './WikiLayout';
 import NotesButton from './NotesButton';
-import NotesPanel from './NotesPanel';
+import dynamic from 'next/dynamic';
 import MessageButton from './MessageButton';
-import Messenger from './Messenger';
 import ShowCenter from './ShowCenter';
 import CombatToast from './CombatToast';
 import ViewAsBar from './ViewAsBar';
 import { Loading, Screen } from './ui';
 import { useCampaign } from '../hooks/useCampaign';
 import { api } from '../lib/client';
+
+// El panel de notas (con su visor de markdown) solo se descarga al abrirlo.
+const NotesPanel = dynamic(() => import('./NotesPanel'), { ssr: false });
+// Igual los mensajes: se descargan la primera vez que se abren.
+const Messenger = dynamic(() => import('./Messenger'), { ssr: false });
 
 const CampaignContext = createContext(null);
 
@@ -25,7 +29,10 @@ export function useCampaignContext() {
 
 function FloatingTools({ ctx }) {
   const [notesOpen, setNotesOpen] = useState(false);
+  const [notesLoaded, setNotesLoaded] = useState(false);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
+  if (messagesOpen && !messagesLoaded) setMessagesLoaded(true);
   const [unread, setUnread] = useState(0);
   const [initialConversation, setInitialConversation] = useState(null);
   const campaignId = ctx.campaign.id;
@@ -64,11 +71,11 @@ function FloatingTools({ ctx }) {
   return (
     <>
       <div className={hideClass}>
-        <NotesButton onClick={() => setNotesOpen(true)} />
+        <NotesButton onClick={() => { setNotesLoaded(true); setNotesOpen(true); }} onPointerEnter={() => import('./NotesPanel')} />
         <MessageButton onClick={() => setMessagesOpen(true)} unreadCount={unread} isDM={ctx.isDM} />
       </div>
-      <NotesPanel campaignId={campaignId} isOpen={notesOpen} onClose={() => setNotesOpen(false)} />
-      <Messenger
+      {notesLoaded && <NotesPanel campaignId={campaignId} isOpen={notesOpen} onClose={() => setNotesOpen(false)} />}
+      {messagesLoaded && <Messenger
         campaignId={campaignId}
         me={ctx.me}
         members={ctx.members}
@@ -76,7 +83,7 @@ function FloatingTools({ ctx }) {
         onClose={() => setMessagesOpen(false)}
         onUnreadChange={setUnread}
         initialConversation={initialConversation}
-      />
+      />}
       <ShowCenter ctx={ctx} />
       <ViewAsBar ctx={ctx} />
       <CombatToast campaignId={campaignId} isDM={ctx.isDM} />

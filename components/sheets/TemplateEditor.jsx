@@ -149,7 +149,7 @@ export default function TemplateEditor({ ctx }) {
 
   const presetName = SHEET_PRESETS[current?.preset]?.name || 'Personalizada';
 
-  const usePreset = async key => {
+  const applyPreset = async key => {
     if (!confirm(`¿Usar la plantilla «${SHEET_PRESETS[key].name}»? Sustituye la actual.\n\nLos datos de las fichas no se borran: si un campo vuelve a existir (mismo id), reaparece con su valor.`)) return;
     setBusy(true); setError(null);
     try { await api(apiUrl, { method: 'PUT', body: { preset: key } }); await ctx.reload({ pages: false }); setDraft(null); }
@@ -201,7 +201,7 @@ export default function TemplateEditor({ ctx }) {
             {Object.entries(SHEET_PRESETS).map(([key, p]) => {
               const active = current?.preset === key;
               return (
-                <button key={key} type="button" onClick={() => !active && usePreset(key)} disabled={busy} style={{
+                <button key={key} type="button" onClick={() => !active && applyPreset(key)} disabled={busy} style={{
                   textAlign: 'left', padding: '10px 12px', borderRadius: '10px', cursor: active ? 'default' : 'pointer',
                   background: active ? 'var(--bg-active)' : 'var(--bg-card)', border: `1.5px solid ${active ? 'var(--accent)' : 'var(--border-card)'}`,
                 }}>

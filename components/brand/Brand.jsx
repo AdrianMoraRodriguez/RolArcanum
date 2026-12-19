@@ -1,6 +1,8 @@
 // Identidad visual de Arcanum: emblema (d20 rúnico), logotipo y la escena
 // arcana de fondo que usan el login y las invitaciones.
 
+import { useEffect, useRef } from 'react';
+
 export const BRAND = {
   name: 'Arcanum',
   tagline: 'El grimorio de tus campañas',
@@ -139,22 +141,28 @@ function DieOutline({ kind, size }) {
   );
 }
 
+// Círculo rúnico: dos anillos que giran en sentidos opuestos. Cada anillo es
+// un SVG propio dentro de una capa que gira con CSS: el navegador lo dibuja una
+// vez y luego solo lo rota en la tarjeta gráfica (antes se redibujaba entero,
+// con máscara y texto en curva, en cada fotograma).
+const RING = { position: 'absolute', inset: 0, willChange: 'transform' };
+
 function RuneCircle() {
   const g = BRAND.gold;
   return (
-    <svg viewBox="0 0 600 600" style={{ width: '100%', height: '100%' }} aria-hidden="true">
-      <defs>
-        <path id="rc-outer" d="M300,300 m-262,0 a262,262 0 1,1 524,0 a262,262 0 1,1 -524,0" />
-        <path id="rc-inner" d="M300,300 m-196,0 a196,196 0 1,1 392,0 a196,196 0 1,1 -392,0" />
-        <radialGradient id="rc-fade" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0.55" stopColor="#fff" stopOpacity="1" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.35" />
-        </radialGradient>
-        <mask id="rc-mask"><rect width="600" height="600" fill="url(#rc-fade)" /></mask>
-      </defs>
-      <g mask="url(#rc-mask)">
-        {/* Anillo exterior: gira en un sentido */}
-        <g className="arc-spin" style={{ transformOrigin: '300px 300px' }}>
+    <div style={{ position: 'absolute', inset: 0 }}>
+      {/* Anillo exterior: gira en un sentido */}
+      <div className="arc-spin" style={RING}>
+        <svg className="arc-breathe" viewBox="0 0 600 600" style={{ width: '100%', height: '100%', display: 'block' }} aria-hidden="true">
+          <defs>
+            <path id="rc-outer" d="M300,300 m-262,0 a262,262 0 1,1 524,0 a262,262 0 1,1 -524,0" />
+            <radialGradient id="rc-fade-o" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0.55" stopColor="#fff" stopOpacity="1" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0.35" />
+            </radialGradient>
+            <mask id="rc-mask-o"><rect width="600" height="600" fill="url(#rc-fade-o)" /></mask>
+          </defs>
+          <g mask="url(#rc-mask-o)">
           <circle cx="300" cy="300" r="290" fill="none" stroke={g} strokeOpacity="0.35" strokeWidth="1.2" />
           <circle cx="300" cy="300" r="282" fill="none" stroke={g} strokeOpacity="0.18" strokeWidth="0.8" strokeDasharray="2 7" />
           <text fill={g} fillOpacity="0.55" fontSize="22" fontFamily={BRAND.runic} letterSpacing="7">
@@ -166,9 +174,21 @@ function RuneCircle() {
             return <circle key={i} cx={300 + Math.cos(a) * 240} cy={300 + Math.sin(a) * 240} r={i % 3 === 0 ? 4.5 : 2.2}
               fill={i % 3 === 0 ? BRAND.violet : g} fillOpacity="0.8" />;
           })}
-        </g>
-        {/* Anillo interior: gira al revés */}
-        <g className="arc-spin-rev" style={{ transformOrigin: '300px 300px' }}>
+          </g>
+        </svg>
+      </div>
+      {/* Anillo interior: gira al revés */}
+      <div className="arc-spin-rev" style={RING}>
+        <svg className="arc-breathe" viewBox="0 0 600 600" style={{ width: '100%', height: '100%', display: 'block' }} aria-hidden="true">
+          <defs>
+            <path id="rc-inner" d="M300,300 m-196,0 a196,196 0 1,1 392,0 a196,196 0 1,1 -392,0" />
+            <radialGradient id="rc-fade-i" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0.55" stopColor="#fff" stopOpacity="1" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0.35" />
+            </radialGradient>
+            <mask id="rc-mask-i"><rect width="600" height="600" fill="url(#rc-fade-i)" /></mask>
+          </defs>
+          <g mask="url(#rc-mask-i)">
           <text fill={BRAND.violet} fillOpacity="0.75" fontSize="17" fontFamily={BRAND.runic} letterSpacing="9">
             <textPath href="#rc-inner">{RUNES_INNER}</textPath>
           </text>
@@ -181,15 +201,66 @@ function RuneCircle() {
             }).join(' ')}
             fill="none" stroke={g} strokeOpacity="0.22" strokeWidth="1"
           />
-        </g>
-      </g>
-    </svg>
+          </g>
+        </svg>
+      </div>
+    </div>
   );
 }
 
+// Grano: ruido en gris ya atenuado, como imagen de fondo normal. Antes era una
+// capa a pantalla completa con mezcla «overlay», que obligaba a recomponer
+// toda la pantalla en cada fotograma de cualquier animación.
+const GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.016'/></svg>\")";
+
+// Las animaciones del fondo se mueven a 24 fotogramas por segundo en vez de a
+// 60: todo va muy despacio y no se nota, pero cada fotograma obliga a recomponer
+// la pantalla entera, y en ordenadores sin aceleración gráfica eso es lo que
+// disparaba la CPU. Si la pestaña no se ve, se para del todo.
+const SCENE_FPS = 24;
+
+function useThrottledAnimations(ref) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.getAnimations !== 'function') return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    let anims = [];
+    let timer = null;
+    let last = 0;
+    const grab = () => {
+      anims = el.getAnimations({ subtree: true });
+      anims.forEach(a => a.pause());
+    };
+    const tick = () => {
+      const now = performance.now();
+      const dt = now - last;
+      last = now;
+      for (const a of anims) a.currentTime = (Number(a.currentTime) || 0) + dt;
+    };
+    const start = () => {
+      if (timer || document.hidden) return;
+      last = performance.now();
+      timer = setInterval(tick, 1000 / SCENE_FPS);
+    };
+    const stop = () => { clearInterval(timer); timer = null; };
+    const onVis = () => (document.hidden ? stop() : start());
+    // Esperar a que el navegador haya creado las animaciones CSS.
+    const raf = requestAnimationFrame(() => { grab(); start(); });
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelAnimationFrame(raf);
+      stop();
+      document.removeEventListener('visibilitychange', onVis);
+      anims.forEach(a => { try { a.play(); } catch { /* ya no está */ } });
+    };
+  }, [ref]);
+}
+
 export function ArcaneScene() {
+  const ref = useRef(null);
+  useThrottledAnimations(ref);
   return (
-    <div aria-hidden="true" style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: BRAND.ink, zIndex: 0 }}>
+    <div ref={ref} aria-hidden="true" style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: BRAND.ink, zIndex: 0 }}>
       <style>{`
         @keyframes arc-spin { to { transform: rotate(360deg); } }
         @keyframes arc-spin-rev { to { transform: rotate(-360deg); } }
@@ -214,17 +285,19 @@ export function ArcaneScene() {
         }
       `}</style>
 
-      {/* Luces: violeta arcano arriba, brasa cálida abajo (como una vela sobre la mesa) */}
+      {/* Luces (violeta arcano arriba, brasa cálida abajo, como una vela sobre la
+          mesa) y grano, todo en una sola capa quieta. */}
       <div style={{
         position: 'absolute', inset: 0,
         background: `
+          ${GRAIN},
           radial-gradient(ellipse 60% 50% at 50% 42%, rgba(88,46,150,0.38) 0%, transparent 70%),
           radial-gradient(ellipse 80% 45% at 50% 108%, rgba(214,120,40,0.26) 0%, transparent 70%),
           radial-gradient(ellipse 120% 90% at 50% 50%, transparent 40%, rgba(0,0,0,0.85) 100%)`,
       }} />
 
       {/* Círculo rúnico detrás del formulario */}
-      <div className="arc-breathe" style={{
+      <div style={{
         position: 'absolute', left: '50%', top: '50%', width: 'min(880px, 150vw)', aspectRatio: '1',
         transform: 'translate(-50%, -50%)',
       }}>
@@ -250,11 +323,6 @@ export function ArcaneScene() {
         }} />
       ))}
 
-      {/* Grano sutil para que no quede plano */}
-      <div style={{
-        position: 'absolute', inset: 0, opacity: 0.06, mixBlendMode: 'overlay',
-        backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",
-      }} />
     </div>
   );
 }
@@ -277,10 +345,11 @@ export function OrnateCard({ children, width = 420, style }) {
   return (
     <div style={{
       position: 'relative', width: `min(${width}px, calc(100vw - 32px))`, padding: '34px 34px 28px',
-      background: 'linear-gradient(180deg, rgba(22,16,32,0.86) 0%, rgba(12,9,18,0.92) 100%)',
+      // Sin desenfoque del fondo: con el fondo animado detrás, obligaba a
+      // desenfocar la pantalla en cada fotograma. Un poco más opaca, queda igual.
+      background: 'linear-gradient(180deg, rgba(22,16,32,0.93) 0%, rgba(12,9,18,0.96) 100%)',
       border: '1px solid rgba(217,180,90,0.28)', borderRadius: '6px',
       boxShadow: '0 30px 80px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(255,255,255,0.02), inset 0 0 60px rgba(123,75,196,0.08)',
-      backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
       ...style,
     }}>
       {corner(['top', 'left'])}

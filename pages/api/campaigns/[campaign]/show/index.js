@@ -12,6 +12,7 @@ import { apiHandler, HttpError, requireMember, db, check } from '../../../../../
 import { canViewPage, normalizeSlug, wikiHref } from '../../../../../lib/wiki';
 import { loadPage } from '../../../../../lib/pages';
 import { notify } from '../../../../../lib/notify';
+import { broadcast } from '../../../../../lib/liveServer';
 import { campaignPlayers, openedVisibility } from '../../../../../lib/reveal';
 import { removeImage } from '../../../../../lib/media';
 import { deadlineFor, isExpired, loadViews } from '../../../../../lib/showings';
@@ -186,6 +187,9 @@ export default apiHandler({
         : kind === 'text' ? row.body : `El DM te enseña ${what}.`,
       link,
     });
+    // Aviso en tiempo real (sin contenido): cada jugador pregunta al momento qué
+    // le han enseñado, en vez de esperar a su siguiente consulta.
+    await broadcast(member.campaignId, 'show', {});
 
     // Limpieza: lo enseñado hace más de un mes ya no hace falta.
     try {

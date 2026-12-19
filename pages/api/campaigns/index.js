@@ -1,4 +1,4 @@
-import { apiHandler, HttpError, requireUser, requireString, db, check } from '../../../lib/api';
+import { apiHandler, HttpError, requireUser, requireString, db, check, forgetAuth } from '../../../lib/api';
 
 // "La Llamada de Cthulhu" → "la-llamada-de-cthulhu"
 function slugify(name) {
@@ -30,6 +30,7 @@ export default apiHandler({
     const { error } = await db()
       .from('campaign_members')
       .insert({ campaign_id: id, username, role: 'dm' });
+    forgetAuth(username);
     if (error) {
       await db().from('campaigns').delete().eq('id', id);
       throw error;

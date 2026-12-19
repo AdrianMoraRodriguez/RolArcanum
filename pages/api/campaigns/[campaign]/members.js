@@ -1,4 +1,5 @@
 import {
+  forgetAuth,
   apiHandler, HttpError, requireMember, requireString, db, check, findUserByName,
 } from '../../../../lib/api';
 
@@ -31,6 +32,7 @@ export default apiHandler({
       if (error.code === '23505') throw new HttpError(409, `${user.username} ya está en la campaña`);
       throw error;
     }
+    forgetAuth(user.username);
     res.status(201).json({ username: user.username, role });
   },
 
@@ -53,6 +55,7 @@ export default apiHandler({
       await db().from('campaign_members').update({ role })
         .eq('campaign_id', member.campaignId).eq('username', username)
     );
+    forgetAuth(username);
     res.status(200).json({ username, role });
   },
 
@@ -86,6 +89,7 @@ export default apiHandler({
       await db().from('campaign_members').delete()
         .eq('campaign_id', member.campaignId).eq('username', username)
     );
+    forgetAuth(username);
     // Sale también de los grupos de mensajes de la campaña (para que no le
     // sigan llegando avisos). Las conversaciones privadas se quedan como estaban.
     const groups = check(

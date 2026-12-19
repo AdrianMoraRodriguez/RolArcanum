@@ -3,7 +3,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import WikiContent from '../WikiContent';
+import dynamic from 'next/dynamic';
+
+// El resumen completo (markdown) solo se descarga al pulsar «Leer entero».
+const WikiContent = dynamic(() => import('../WikiContent'), { ssr: false, loading: () => <div style={{ color: 'var(--text-5)', fontSize: '13px' }}>Cargando…</div> });
 import { excerpt, fmtDay, fmtTime, nextSession, relative, sessionLabel, useSessions } from './SessionBits';
 
 const KEY = 'arcanum:recap-hidden:';

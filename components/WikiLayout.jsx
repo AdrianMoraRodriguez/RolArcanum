@@ -6,7 +6,10 @@ import { PRESETS, campaignThemeKey, swatch } from '../lib/themes';
 import CampaignSelector from './CampaignSelector';
 import { UserMenu } from './AppHeader';
 import NotificationBell from './NotificationBell';
-import SearchPalette from './SearchPalette';
+import dynamic from 'next/dynamic';
+
+// El buscador rápido (Ctrl K) se descarga la primera vez que se abre.
+const SearchPalette = dynamic(() => import('./SearchPalette'), { ssr: false });
 import { campaignBase, encodeWikiSlug, wikiHref } from '../lib/wiki';
 import { useLive } from '../lib/live';
 
@@ -952,12 +955,12 @@ export default function WikiLayout({ campaign, me, members = [], pages = [], chi
       return !c;
     });
   };
-  const openPalette = (query = '') => { setDropdownOpen(false); setPalette({ open: true, query }); };
+  const openPalette = (query = '') => { setDropdownOpen(false); setPalette({ open: true, query, everOpened: true }); };
 
   // Ctrl+K / ⌘K abre la búsqueda global desde cualquier sitio.
   useEffect(() => {
     const onKey = e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(p => ({ open: !p.open, query: '' })); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(p => ({ open: !p.open, query: '', everOpened: true })); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1340,7 +1343,7 @@ export default function WikiLayout({ campaign, me, members = [], pages = [], chi
           )}
 
           <NotificationBell />
-          <SearchPalette open={palette.open} initialQuery={palette.query} onClose={() => setPalette({ open: false, query: '' })} ctx={{ campaign, pages, me }} />
+          {palette.everOpened && <SearchPalette open={palette.open} initialQuery={palette.query} onClose={() => setPalette({ open: false, query: '', everOpened: true })} ctx={{ campaign, pages, me }} />}
 
           {/* Theme picker */}
           <div ref={themeRef} style={{ position: 'relative', flexShrink: 0 }}>
