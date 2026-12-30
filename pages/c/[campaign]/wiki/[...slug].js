@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PageSkeleton } from '../../../../components/Skeleton';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import CampaignShell from '../../../../components/CampaignShell';
@@ -258,6 +259,25 @@ function EnemyCard({ campaignId, page }) {
   );
 }
 
+// «campaña|usuario|vista|slug» → { page, fp }. En memoria y en la pestaña
+// (sessionStorage, las últimas 40), para que también valga al recargar.
+const PAGE_CACHE = new Map();
+const PAGE_STORE = 'arcanum-pages';
+let pageStoreLoaded = false;
+function loadPageStore() {
+  if (pageStoreLoaded || typeof window === 'undefined') return;
+  pageStoreLoaded = true;
+  try { for (const [k, v] of JSON.parse(sessionStorage.getItem(PAGE_STORE) || '[]')) PAGE_CACHE.set(k, v); } catch { /* nada */ }
+}
+function rememberPage(key, value) {
+  PAGE_CACHE.delete(key);
+  PAGE_CACHE.set(key, value);
+  while (PAGE_CACHE.size > 200) PAGE_CACHE.delete(PAGE_CACHE.keys().next().value);
+  try { sessionStorage.setItem(PAGE_STORE, JSON.stringify([...PAGE_CACHE].slice(-40))); } catch { /* lleno: da igual */ }
+}
+// Lo que cambia cuando cambia la página (contenido, visibilidad, aspecto…).
+const pageFingerprint = m => (m ? [m.updated_at, m.title, m.visibility, m.spoilers, m.kind, JSON.stringify(m.appearance || null), JSON.stringify(m.enemy || null)].join('|') : null);
+
 function WikiPageView({ ctx }) {
   const router = useRouter();
   const { campaign, pages, me, isDM } = ctx;
@@ -274,15 +294,26 @@ function WikiPageView({ ctx }) {
     let alive = true;
     const vsp = getVirtualSubpage(campaign.id, fullSlug);
     const target = vsp ? vsp.hubSlug : fullSlug;
-    setState({ status: 'loading' });
+    // Caché en memoria: si la lista de páginas dice que no ha cambiado desde
+    // la última vez, se enseña al momento sin preguntar al servidor; si cambió,
+    // se enseña la que había mientras llega la nueva.
+    const key = `${campaign.id}|${me.username}|${ctx.viewAs?.username || ''}|${target}`;
+    const fp = pageFingerprint(pages.find(p => p.slug === target));
+    loadPageStore();
+    const hit = PAGE_CACHE.get(key);
+    if (hit && fp && hit.fp === fp) { setState({ status: 'ready', page: hit.page, vsp }); return undefined; }
+    setState(hit ? { status: 'ready', page: hit.page, vsp } : { status: 'loading' });
     api(`/api/campaigns/${encodeURIComponent(campaign.id)}/wiki-page?slug=${encodeURIComponent(target)}`)
-      .then(page => { if (alive) setState({ status: 'ready', page, vsp }); })
+      .then(page => {
+        rememberPage(key, { page, fp: pageFingerprint(page) });
+        if (alive) setState({ status: 'ready', page, vsp });
+      })
       .catch(err => { if (alive) setState({ status: 'error', error: err }); });
     return () => { alive = false; };
-  }, [campaign.id, fullSlug]);
+  }, [campaign.id, fullSlug, pages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (state.status === 'loading') {
-    return <div style={{ padding: '48px', color: 'var(--accent-2)' }}>Cargando…</div>;
+    return <PageSkeleton kind="text" />;
   }
   if (state.status === 'error') {
     return (

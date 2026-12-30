@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { rememberCampaigns } from '../lib/campaignList';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import AppHeader from '../components/AppHeader';
@@ -74,7 +75,7 @@ export default function CampaignsPage() {
   const [joinError, setJoinError] = useState(null);
 
   useEffect(() => {
-    api('/api/me').then(setMe).catch(err => { if (err.status !== 401) setLoadError(err.message); });
+    api('/api/me').then(m => { setMe(m); rememberCampaigns(m.username, m.campaigns); }).catch(err => { if (err.status !== 401) setLoadError(err.message); });
   }, []);
 
   const create = async e => {

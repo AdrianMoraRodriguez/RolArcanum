@@ -1,4 +1,5 @@
 import { useRouter } from 'next/router';
+import { PageSkeleton } from '../../../components/Skeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CampaignShell from '../../../components/CampaignShell';
 import { Badge, Button, Card, ErrorText, Input, Label, Loading, Modal, copyToClipboard } from '../../../components/ui';
@@ -281,7 +282,7 @@ function Tables({ ctx }) {
   useEffect(() => { load(); }, [ctx.campaign.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div style={{ padding: '48px', color: 'var(--text-4)' }}>{error}</div>;
-  if (!tables) return <Loading />;
+  if (!tables) return <PageSkeleton kind="list" />;
   return (
     <div style={{ padding: 'clamp(18px, 4vw, 32px) clamp(14px, 4vw, 36px) 60px', maxWidth: '1150px' }}>
       <style>{`

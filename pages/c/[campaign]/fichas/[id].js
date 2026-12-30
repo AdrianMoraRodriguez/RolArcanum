@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageSkeleton } from '../../../../components/Skeleton';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import CampaignShell from '../../../../components/CampaignShell';
@@ -50,7 +51,7 @@ function Sheet({ ctx }) {
   }, [sheetUrl]);
 
   if (error && !sheet) return <div style={{ padding: '48px', color: 'var(--text-4)' }}>{error}</div>;
-  if (!sheet) return <Loading />;
+  if (!sheet) return <PageSkeleton kind="sheet" title={false} />;
 
   const editMode = Boolean(draft);
   const isOwner = sheet.username === ctx.me.username;

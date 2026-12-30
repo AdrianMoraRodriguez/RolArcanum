@@ -1,6 +1,7 @@
 // Sesiones: la próxima, las votaciones de fecha abiertas, el calendario y el
 // diario de las ya jugadas.
 
+import { PageSkeleton } from '../../../../components/Skeleton';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import CampaignShell from '../../../../components/CampaignShell';
@@ -145,7 +146,7 @@ function Sessions({ ctx }) {
   const { sessions, error, load, replace } = useSessions(ctx.campaign.id);
   const [creating, setCreating] = useState(false);
 
-  if (!sessions) return error ? <div style={{ padding: '40px', color: 'var(--text-4)' }}>{error}</div> : <Loading />;
+  if (!sessions) return error ? <div style={{ padding: '40px', color: 'var(--text-4)' }}>{error}</div> : <PageSkeleton kind="list" />;
 
   const now = Date.now();
   const next = nextSession(sessions, now);

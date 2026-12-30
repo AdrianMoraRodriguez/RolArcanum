@@ -5,6 +5,7 @@
 //   · Jugadores: el mapa del combate en curso; mueven su ficha.
 // Todo llega en tiempo real (Supabase Realtime) o, si no hay, cada 2,5 s.
 
+import { PageSkeleton } from '../../../components/Skeleton';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CampaignShell from '../../../components/CampaignShell';
@@ -523,7 +524,7 @@ function Combat({ ctx }) {
   };
 
   // ── Render
-  if (!list) return <Loading />;
+  if (!list) return <PageSkeleton kind="map" />;
 
   if (!isDM && !live.activeMapId) {
     return (

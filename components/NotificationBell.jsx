@@ -15,16 +15,21 @@ function timeAgo(iso) {
   return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
+// Lo último que llegó, para no volver a pedirlo en cada cambio de página.
+let last = null; // { data, at }
+const FRESH_MS = 20000;
+
 export default function NotificationBell() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState({ notifications: [], unread: 0 });
+  const [data, setDataState] = useState(() => last?.data || { notifications: [], unread: 0 });
   const ref = useRef(null);
+  const setData = d => { last = { data: d, at: Date.now() }; setDataState(d); };
 
   const load = () => api('/api/notifications', { redirectOn401: false }).then(setData).catch(() => {});
 
   useEffect(() => {
-    load();
+    if (!last || Date.now() - last.at > FRESH_MS) load();
     const t = setInterval(load, 45000);
     const onFocus = () => load();
     window.addEventListener('focus', onFocus);

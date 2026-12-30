@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageSkeleton } from '../../../../components/Skeleton';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import CampaignShell from '../../../../components/CampaignShell';
@@ -86,7 +87,7 @@ function SheetList({ ctx }) {
   }, [ctx.campaign.id]);
 
   if (error) return <div style={{ padding: '48px', color: 'var(--text-4)' }}>{error}</div>;
-  if (!sheets) return <Loading />;
+  if (!sheets) return <PageSkeleton kind="cards" />;
 
   // Primero las tuyas; luego las de cada jugador (el DM ve las de todos).
   const sorted = [...sheets].sort((x, y) => {

@@ -3,9 +3,19 @@
 // sea instantáneo; al montar se vuelve a pedir en segundo plano.
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../lib/client';
+import { api, getViewAs } from '../lib/client';
 
 const cache = new Map(); // campaignId → { info, pages }
+
+// También en la pestaña (sessionStorage): al recargar, la campaña se pinta al
+// momento con lo último que se vio y se actualiza en segundo plano.
+const STORE = id => `arcanum-ctx:${id}:${getViewAs(id) || ''}`;
+function readStored(id) {
+  try { return JSON.parse(sessionStorage.getItem(STORE(id)) || 'null'); } catch { return null; }
+}
+function writeStored(id, value) {
+  try { sessionStorage.setItem(STORE(id), JSON.stringify(value)); } catch { /* lleno: da igual */ }
+}
 const listeners = new Map(); // campaignId → Set<fn>
 
 function emit(campaignId) {
@@ -29,11 +39,13 @@ export async function refreshCampaign(campaignId, { info = true, pages = true } 
     pages ? fetchPages(campaignId) : current.pages,
   ]);
   cache.set(campaignId, { info: newInfo, pages: newPages });
+  writeStored(campaignId, { info: newInfo, pages: newPages });
   emit(campaignId);
 }
 
 export function forgetCampaign(campaignId) {
   cache.delete(campaignId);
+  try { sessionStorage.removeItem(STORE(campaignId)); } catch { /* nada */ }
 }
 
 export function useCampaign(campaignId) {
@@ -52,6 +64,10 @@ export function useCampaign(campaignId) {
     return () => listeners.get(campaignId)?.delete(fn);
   }, [campaignId]);
 
+  if (campaignId && !cache.has(campaignId) && typeof window !== 'undefined') {
+    const stored = readStored(campaignId);
+    if (stored?.info && stored?.pages) cache.set(campaignId, stored);
+  }
   const data = campaignId ? cache.get(campaignId) : null;
   const reload = useCallback(opts => refreshCampaign(campaignId, opts), [campaignId]);
 

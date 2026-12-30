@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import { api } from '../lib/client';
+import { cachedCampaigns, fetchCampaigns, isStale } from '../lib/campaignList';
 import SmartImg from './SmartImg';
 
 // Desplegable de la cabecera para saltar entre tus campañas.
-export default function CampaignSelector({ current }) {
+export default function CampaignSelector({ current, username }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [campaigns, setCampaigns] = useState(null);
+  // La lista recordada se enseña al momento (lib/campaignList).
+  const [campaigns, setCampaigns] = useState(() => (typeof window !== 'undefined' && username ? cachedCampaigns(username)?.list || null : null));
   const ref = useRef(null);
 
   useEffect(() => {
@@ -16,12 +17,14 @@ export default function CampaignSelector({ current }) {
     return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
-  // La lista se pide la primera vez que se abre.
-  useEffect(() => {
-    if (open && campaigns === null) {
-      api('/api/me').then(me => setCampaigns(me.campaigns)).catch(() => setCampaigns([]));
-    }
-  }, [open, campaigns]);
+  // Si no hay lista recordada (o es vieja), se pide al pasar el ratón o al
+  // abrir; si la hay, se enseña ya y se actualiza en segundo plano.
+  const refresh = (force = false) => {
+    const c = username ? cachedCampaigns(username) : null;
+    if (!force && c && !isStale(c)) return;
+    fetchCampaigns().then(me => setCampaigns(me.campaigns)).catch(() => setCampaigns(l => l || []));
+  };
+  useEffect(() => { if (open) refresh(campaigns === null); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = path => { setOpen(false); router.push(path); };
 
@@ -46,6 +49,8 @@ export default function CampaignSelector({ current }) {
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
       <button
         onClick={() => setOpen(o => !o)}
+        onPointerEnter={() => refresh()}
+        onFocus={() => refresh()}
         title="Cambiar de campaña"
         style={{
           height: '33px', padding: '0 10px 0 6px', borderRadius: '8px',

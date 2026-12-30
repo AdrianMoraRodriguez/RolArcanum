@@ -2,6 +2,7 @@
 // carga la campaña, comprueba el acceso, pinta el layout y añade los botones
 // flotantes de notas y mensajes.
 
+import { AppSkeleton } from './Skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { createContext, useContext, useEffect, useState } from 'react';
@@ -22,6 +23,7 @@ const NotesPanel = dynamic(() => import('./NotesPanel'), { ssr: false });
 const Messenger = dynamic(() => import('./Messenger'), { ssr: false });
 
 const CampaignContext = createContext(null);
+const UNREAD = new Map(); // campaña → { n, at }
 
 export function useCampaignContext() {
   return useContext(CampaignContext);
@@ -52,9 +54,12 @@ function FloatingTools({ ctx }) {
     let alive = true;
     if (ctx.viewAs) return undefined;
     const poll = () => api(`/api/campaigns/${encodeURIComponent(campaignId)}/messages`, { redirectOn401: false })
-      .then(d => { if (alive) setUnread(d.unread); })
+      .then(d => { UNREAD.set(campaignId, { n: d.unread, at: Date.now() }); if (alive) setUnread(d.unread); })
       .catch(() => {});
-    poll();
+    // Al cambiar de página no se vuelve a preguntar si se preguntó hace poco.
+    const known = UNREAD.get(campaignId);
+    if (known) setUnread(known.n);
+    if (!known || Date.now() - known.at > 20000) poll();
     const t = setInterval(poll, 60000);
     return () => { alive = false; clearInterval(t); };
   }, [campaignId, ctx.viewAs]);
@@ -98,7 +103,7 @@ export default function CampaignShell({ children, requireDM = false, searchTerm,
   const campaignId = router.isReady && typeof router.query.campaign === 'string' ? router.query.campaign : null;
   const ctx = useCampaign(campaignId);
 
-  if (!campaignId || ctx.status === 'loading') return <Loading />;
+  if (!campaignId || ctx.status === 'loading') return <AppSkeleton />;
 
   if (ctx.status === 'error') {
     const notFound = ctx.error?.status === 404;

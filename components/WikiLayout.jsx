@@ -1350,7 +1350,7 @@ export default function WikiLayout({ campaign, me, members = [], pages = [], chi
 
           <div style={{ flex: 1 }} />
 
-          <span className="wl-hide-mobile"><CampaignSelector current={campaign} /></span>
+          <span className="wl-hide-mobile"><CampaignSelector current={campaign} username={me?.realUsername || me?.username} /></span>
 
           <span className="wl-hide-mobile">
             <HeaderLink href={`${base}/fichas`} active={path.startsWith(`${base}/fichas`)} title="Fichas de personaje">

@@ -1,6 +1,7 @@
 // Mapa del mundo: mapas con chinchetas enlazadas a la wiki, la posición del
 // grupo y su ruta. El DM los prepara y decide qué ve cada uno.
 
+import { PageSkeleton } from '../../../components/Skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -499,7 +500,7 @@ function World({ ctx }) {
     return t ? list.filter(p => (p.label + ' ' + p.note).toLowerCase().includes(t)) : list;
   }, [pins, query]);
 
-  if (!maps) return error ? <div style={{ padding: '40px', color: 'var(--text-4)' }}>{error}</div> : <Loading />;
+  if (!maps) return error ? <div style={{ padding: '40px', color: 'var(--text-4)' }}>{error}</div> : <PageSkeleton kind="map" />;
 
   const pageOf = slug => ctx.pages.find(p => p.slug === slug);
   const modeHint = {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageSkeleton } from '../../../../components/Skeleton';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import CampaignShell from '../../../../components/CampaignShell';
@@ -56,7 +57,7 @@ function Profile({ ctx }) {
   useEffect(() => { if (username) load(); }, [username, ctx.campaign.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div style={{ padding: '48px', color: 'var(--text-4)' }}>{error}</div>;
-  if (!data || !form) return <Loading />;
+  if (!data || !form) return <PageSkeleton kind="sheet" />;
   const { profile, isMe } = data;
   const canSeeSheet = profile.mainCharacter && (isMe || ctx.isDM);
 

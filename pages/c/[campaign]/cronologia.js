@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageSkeleton } from '../../../components/Skeleton';
 import { useEffect, useMemo, useState } from 'react';
 import CampaignShell from '../../../components/CampaignShell';
 import ImagePicker from '../../../components/ImagePicker';
@@ -231,7 +232,7 @@ function Timeline({ ctx }) {
   const tags = useMemo(() => [...new Set((events || []).flatMap(e => e.tags))].sort((a, b) => a.localeCompare(b, 'es')), [events]);
 
   if (error) return <div style={{ padding: '48px', color: 'var(--text-4)' }}>{error}</div>;
-  if (!events) return <Loading />;
+  if (!events) return <PageSkeleton kind="list" />;
 
   const shown = events.filter(e => (!era || e.era === era) && (!tag || e.tags.includes(tag)));
   // Separadores de era cuando cambia.

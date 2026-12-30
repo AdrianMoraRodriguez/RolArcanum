@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { PageSkeleton } from '../../../components/Skeleton';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import CampaignShell from '../../../components/CampaignShell';
@@ -38,7 +39,7 @@ function Graph({ ctx }) {
   }, [ctx.pages]);
 
   if (error) return <div style={{ padding: '48px', color: 'var(--text-4)' }}>{error}</div>;
-  if (!data) return <Loading />;
+  if (!data) return <PageSkeleton kind="map" />;
 
   return (
     <div style={{ padding: '24px 28px' }}>

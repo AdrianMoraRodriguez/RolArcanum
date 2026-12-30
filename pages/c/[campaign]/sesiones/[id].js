@@ -1,6 +1,7 @@
 // Una sesión: fecha (o votación), resumen (el diario), páginas que salieron y
 // las notas privadas del DM.
 
+import { PageSkeleton } from '../../../../components/Skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
@@ -72,7 +73,7 @@ function SessionView({ ctx }) {
     if (session && ctx.isDM && router.query.resumen === '1' && !writing) startWriting();
   }, [session?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!sessions) return <Loading />;
+  if (!sessions) return <PageSkeleton kind="text" />;
   if (!session) {
     return (
       <div style={{ padding: '48px', color: 'var(--text-4)', display: 'flex', flexDirection: 'column', gap: '12px' }}>

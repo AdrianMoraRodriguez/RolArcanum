@@ -1,6 +1,7 @@
 // Piezas de interfaz comunes, con las mismas variables de tema que el resto
 // de la web (fondo translúcido sobre el degradado del tema elegido).
 
+import DiceLoader from './DiceLoader';
 import { useEffect, useState } from 'react';
 import PasswordReveal from './PasswordReveal';
 import SmartImg from './SmartImg';
@@ -197,7 +198,7 @@ export function Screen({ children }) {
 export function Loading({ text = 'Cargando…' }) {
   return (
     <Screen>
-      <div style={{ color: 'var(--accent-2)', fontSize: '15px' }}>{text}</div>
+      <DiceLoader size={72} label={text} />
     </Screen>
   );
 }
