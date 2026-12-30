@@ -9,6 +9,9 @@ import { forgetCampaign } from '../../../hooks/useCampaign';
 import ThemeEditor from '../../../components/ThemeEditor';
 import TemplateEditor from '../../../components/sheets/TemplateEditor';
 import BackupCard from '../../../components/BackupCard';
+import SmartImg from '../../../components/SmartImg';
+import ImageCropper from '../../../components/ImageCropper';
+import { ICON_CROP } from '../../../lib/cropPresets';
 
 const sectionTitle = { color: 'var(--text-1)', fontSize: '16px', fontWeight: 700, margin: '0 0 14px' };
 
@@ -32,10 +35,14 @@ function GeneralSection({ ctx }) {
     finally { setBusy(false); }
   };
 
-  const uploadIcon = async e => {
+  const [rawIcon, setRawIcon] = useState(null);
+  const uploadIcon = e => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (/gif|svg/i.test(file.type) || /\.(gif|svg)$/i.test(file.name)) sendIcon(file); else setRawIcon(file);
+  };
+  const sendIcon = async file => {
     setBusy(true); setError(null);
     try {
       await api(`${base}/icon`, { method: 'POST', file });
@@ -53,10 +60,11 @@ function GeneralSection({ ctx }) {
             width: '84px', height: '84px', borderRadius: '14px', overflow: 'hidden', background: 'var(--bg-hover)',
             border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px',
           }}>
-            {campaign.icon ? <img src={campaign.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎲'}
+            {campaign.icon ? <SmartImg cutoutStyle={{ filter: 'none' }} src={campaign.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎲'}
           </div>
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden onChange={uploadIcon} />
           <Button size="sm" style={{ marginTop: '8px' }} onClick={() => fileRef.current?.click()} disabled={busy}>Cambiar icono</Button>
+          {rawIcon && <ImageCropper file={rawIcon} {...ICON_CROP} onCancel={() => setRawIcon(null)} onDone={f => { setRawIcon(null); sendIcon(f); }} />}
         </div>
         <form onSubmit={rename} style={{ flex: 1, minWidth: '240px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>

@@ -22,11 +22,11 @@ const KEEP_DAYS = 30;
 
 const isFor = (row, member) => member.role === 'dm' || !row.recipients?.length || row.recipients.includes(member.username);
 
-// Segundos de cuenta atrás que se le enseñan (sin los márgenes del servidor).
-function remainingFor(row, view, nowMs) {
-  const start = view?.opened_at ? new Date(view.opened_at).getTime() : nowMs;
-  const left = (start + row.duration_seconds * 1000 - nowMs) / 1000;
-  return Math.max(1, Math.min(row.duration_seconds, Math.round(left)));
+// Segundos de cuenta atrás que le quedan: los mismos para todos, contados
+// desde que el DM lo enseñó (en directo).
+function remainingFor(row, nowMs) {
+  const left = (new Date(row.created_at).getTime() + row.duration_seconds * 1000 - nowMs) / 1000;
+  return Math.max(1, Math.min(row.duration_seconds, Math.ceil(left)));
 }
 
 function payload(row, member, pageTitles, view) {
@@ -45,7 +45,7 @@ function payload(row, member, pageTitles, view) {
     duration: row.duration_seconds || null,
     // Segundos que le quedan a este jugador (con duración). La cuenta atrás
     // sale de aquí: reabrirlo no la reinicia.
-    remaining: end !== null && !expired ? remainingFor(row, view, nowMs) : null,
+    remaining: end !== null && !expired ? remainingFor(row, nowMs) : null,
     expired,
     // Ya lo abrió y lo cerró (o se le acabó el tiempo después de abrirlo).
     alreadySeen: expired && Boolean(view?.opened_at),
@@ -183,7 +183,7 @@ export default apiHandler({
       usernames: audience, campaignId: member.campaignId, kind: 'show',
       title: `${campaign.name}: ${row.title || `el DM te enseña ${what}`}`,
       body: row.duration_seconds
-        ? `⏳ Solo durante ${row.duration_seconds < 60 ? `${row.duration_seconds} segundos` : `${Math.round(row.duration_seconds / 60)} min`}. ¡Corre!`
+        ? `⏳ En directo, solo durante ${row.duration_seconds < 60 ? `${row.duration_seconds} segundos` : `${Math.round(row.duration_seconds / 60)} min`}.`
         : kind === 'text' ? row.body : `El DM te enseña ${what}.`,
       link,
     });

@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import CampaignShell from '../../../../components/CampaignShell';
 import ImagePicker from '../../../../components/ImagePicker';
+import { SHEET_CROP } from '../../../../lib/cropPresets';
 import SheetView from '../../../../components/sheets/SheetView';
 import { Avatar, Button, ErrorText, Input, Loading } from '../../../../components/ui';
 import { api } from '../../../../lib/client';
@@ -112,7 +113,7 @@ function Sheet({ ctx }) {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '20px', margin: '16px 0 24px', flexWrap: 'wrap' }}>
         {editMode ? (
-          <ImagePicker url={sheet.imageUrl} name={sheet.character_name} uploadUrl={`${sheetUrl}/image`} onDone={async () => { await load(); ctx.reload({ pages: false }); }} size={110} square label="Cambiar foto" />
+          <ImagePicker url={sheet.imageUrl} name={sheet.character_name} uploadUrl={`${sheetUrl}/image`} onDone={async () => { await load(); ctx.reload({ pages: false }); }} size={110} square label="Cambiar foto" crop={SHEET_CROP} />
         ) : (
           <Avatar name={sheet.character_name} url={sheet.imageUrl} size={110} square ring />
         )}

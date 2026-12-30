@@ -6,12 +6,16 @@ import { Avatar, Button, ErrorText, Input, Label, Loading, Modal } from '../../.
 import { api } from '../../../../lib/client';
 import { campaignBase } from '../../../../lib/wiki';
 import { sheetSummaryItems } from '../../../../lib/sheetTemplates';
+import SmartImg from '../../../../components/SmartImg';
+import ImageCropper from '../../../../components/ImageCropper';
+import { SHEET_CROP } from '../../../../lib/cropPresets';
 
 function NewSheetModal({ open, onClose, ctx }) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [raw, setRaw] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
@@ -44,7 +48,8 @@ function NewSheetModal({ open, onClose, ctx }) {
           <button type="button" onClick={() => fileRef.current?.click()} title="Elegir foto" style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}>
             <Avatar name={name || '?'} url={preview} size={72} square ring />
           </button>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { if (/gif$/i.test(f.type)) setFile(f); else setRaw(f); } }} />
+          {raw && <ImageCropper file={raw} {...SHEET_CROP} onCancel={() => setRaw(null)} onDone={f => { setRaw(null); setFile(f); }} />}
           <div style={{ flex: 1 }}>
             <Label>Nombre del personaje</Label>
             <Input value={name} onChange={e => setName(e.target.value)} maxLength={80} autoFocus placeholder="Ej.: Bokao Nel" />
@@ -126,7 +131,7 @@ function SheetList({ ctx }) {
                   onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-card)'; e.currentTarget.style.transform = 'none'; }}
                 >
                   {s.imageUrl ? (
-                    <img src={s.imageUrl} alt="" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block', flexShrink: 0 }} />
+                    <SmartImg cutoutStyle={{ padding: '6%', boxSizing: 'border-box' }} src={s.imageUrl} alt="" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block', flexShrink: 0 }} />
                   ) : (
                     <div style={{ aspectRatio: '16 / 9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '46px', background: 'linear-gradient(135deg, var(--bg-hover), var(--bg-card))', flexShrink: 0 }}>👤</div>
                   )}

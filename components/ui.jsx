@@ -2,6 +2,8 @@
 // de la web (fondo translúcido sobre el degradado del tema elegido).
 
 import { useEffect, useState } from 'react';
+import PasswordReveal from './PasswordReveal';
+import SmartImg from './SmartImg';
 
 export const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif";
 
@@ -65,6 +67,11 @@ export function Input({ style, onFocus, onBlur, ...props }) {
       {...props}
     />
   );
+}
+
+// Campo de contraseña con el ojito para verla.
+export function PasswordInput({ style, ...props }) {
+  return <PasswordReveal render={(type, pad) => <Input {...props} type={type} style={{ ...style, ...pad }} />} />;
 }
 
 export function Select({ style, children, ...props }) {
@@ -209,6 +216,7 @@ export function copyToClipboard(text) {
 // Foto de perfil (o iniciales si no hay foto).
 export function Avatar({ name = '', url = null, size = 32, ring = false, style, square = false }) {
   const [broken, setBroken] = useState(false);
+  const [cutout, setCutout] = useState(false);
   const initials = String(name).trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
   const base = {
     width: size, height: size, borderRadius: square ? Math.round(size / 5) : '50%', flexShrink: 0, overflow: 'hidden',
@@ -219,9 +227,11 @@ export function Avatar({ name = '', url = null, size = 32, ring = false, style, 
     boxSizing: 'border-box', ...style,
   };
   if (url && !broken) {
+    // Un retrato recortado (PNG sin fondo) se ve entero y sin el degradado detrás.
     return (
-      <span style={base}>
-        <img src={url} alt="" onError={() => setBroken(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      <span style={cutout ? { ...base, background: 'radial-gradient(circle at 50% 40%, var(--bg-active, rgba(255,255,255,0.08)), transparent 72%)' } : base}>
+        <SmartImg src={url} onTransparent={setCutout} onError={() => setBroken(true)} cutoutStyle={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))' }}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       </span>
     );
   }

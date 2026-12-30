@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import PasswordReveal from '../components/PasswordReveal';
 import { useRouter } from 'next/router';
 import { BRAND, BrandScreen, Divider, Emblem, OrnateCard, Wordmark } from '../components/brand/Brand';
 
@@ -58,7 +59,11 @@ export default function Register() {
   const field = (id, text, props, hint) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
       <label htmlFor={id} style={label}>{text}{hint && <span style={{ color: 'rgba(241,234,216,0.4)', letterSpacing: '0.04em', textTransform: 'none', fontFamily: 'inherit', fontWeight: 400, marginLeft: '6px' }}>{hint}</span>}</label>
-      <input id={id} {...props} onFocus={() => setFocusedField(id)} onBlur={() => setFocusedField(null)} disabled={loading} style={input(id)} />
+      {props.type === 'password'
+        ? <PasswordReveal color="rgba(241,234,216,0.6)" render={(type, pad) => (
+            <input id={id} {...props} type={type} onFocus={() => setFocusedField(id)} onBlur={() => setFocusedField(null)} disabled={loading} style={{ ...input(id), ...pad }} />
+          )} />
+        : <input id={id} {...props} onFocus={() => setFocusedField(id)} onBlur={() => setFocusedField(null)} disabled={loading} style={input(id)} />}
     </div>
   );
   const needsCode = !open;

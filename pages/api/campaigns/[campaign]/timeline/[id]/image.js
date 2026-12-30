@@ -9,7 +9,7 @@ export default apiHandler({
   GET: async (req, res) => {
     const member = await requireMember(req, req.query.campaign);
     const event = await requireEvent(member, req.query.id);
-    await sendImage(res, event.image, { raw: req.query.raw === '1' });
+    await sendImage(res, event.image, { raw: req.query.raw === '1', w: req.query.w });
   },
 
   POST: async (req, res) => {

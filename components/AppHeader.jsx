@@ -6,11 +6,16 @@ import { Avatar, font } from './ui';
 import NotificationBell from './NotificationBell';
 import { BRAND, Emblem } from './brand/Brand';
 import { logout } from '../lib/client';
+import WhatsNew, { useUpdates } from './WhatsNew';
+import SuggestionModal from './SuggestionModal';
+import { CURRENT } from '../lib/changelog';
 
 // extraItems: [{ label, onClick }] (p. ej. «Ver como jugador», dentro de una campaña).
 export function UserMenu({ username, subtitle, avatarUrl = null, extraItems = [] }) {
   const [open, setOpen] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const ref = useRef(null);
+  const updates = useUpdates();
 
   useEffect(() => {
     const onDown = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -35,13 +40,18 @@ export function UserMenu({ username, subtitle, avatarUrl = null, extraItems = []
       <button
         onClick={() => setOpen(o => !o)}
         title="Menú de usuario"
-        style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', borderRadius: '50%' }}
+        style={{ position: 'relative', padding: 0, background: 'none', border: 'none', cursor: 'pointer', borderRadius: '50%' }}
       >
         <Avatar name={username} url={avatarUrl} size={33} ring />
+        {updates?.newSuggestions > 0 && (
+          <span aria-label={`${updates.newSuggestions} sugerencias nuevas`} style={{ position: 'absolute', top: -3, right: -3, minWidth: 16, height: 16, padding: '0 4px', boxSizing: 'border-box', borderRadius: 99, background: '#f59e0b', color: '#111', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{updates.newSuggestions}</span>
+        )}
       </button>
+      <WhatsNew />
+      {suggesting && <SuggestionModal onClose={() => setSuggesting(false)} />}
       {open && (
         <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: '190px', padding: '4px',
+          position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: '210px', padding: '4px',
           background: 'var(--bg-panel)', backdropFilter: 'blur(20px)', border: '1px solid var(--border)',
           borderRadius: '10px', boxShadow: '0 16px 48px rgba(0,0,0,0.5)', zIndex: 300,
         }}>
@@ -53,9 +63,19 @@ export function UserMenu({ username, subtitle, avatarUrl = null, extraItems = []
           {extraItems.length > 0 && <div style={{ height: 1, background: 'var(--border)', margin: '4px 6px' }} />}
           <Link href="/campaigns" style={item} onMouseEnter={hover} onMouseLeave={unhover}>🗺️ Mis campañas</Link>
           <Link href="/cuenta" style={item} onMouseEnter={hover} onMouseLeave={unhover}>⚙️ Mi cuenta</Link>
+          <button type="button" style={item} onMouseEnter={hover} onMouseLeave={unhover} onClick={() => { setOpen(false); setSuggesting(true); }}>💡 Enviar una sugerencia</button>
+          {updates?.isDev && (
+            <Link href="/sugerencias" style={item} onMouseEnter={hover} onMouseLeave={unhover}>
+              📬 Buzón{updates.newSuggestions ? <strong style={{ color: '#f59e0b' }}> · {updates.newSuggestions} nuevas</strong> : ''}
+            </Link>
+          )}
           <button style={{ ...item, color: '#fca5a5' }} onMouseEnter={hover} onMouseLeave={unhover} onClick={logout}>
             ↩ Cerrar sesión
           </button>
+          <div style={{ height: 1, background: 'var(--border)', margin: '4px 6px' }} />
+          <Link href="/novedades" style={{ ...item, color: 'var(--text-6)', fontSize: '11.5px', padding: '6px 12px' }} onMouseEnter={hover} onMouseLeave={unhover}>
+            ✨ v{CURRENT.version} · {CURRENT.name}
+          </Link>
         </div>
       )}
     </div>

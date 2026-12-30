@@ -1,3 +1,4 @@
+import SmartImg from './SmartImg';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
@@ -6,6 +7,9 @@ import Link from 'next/link';
 import {
   MD_IMAGE_RE, WIKI_IMAGE_RE, campaignBase, imageBaseName, imageUrl, resolveWikiLink, wikiHref,
 } from '../lib/wiki';
+
+// Recortes (PNG sin fondo) en tarjetas: enteros y con un halo suave detrás.
+const CUTOUT = { padding: '8%', boxSizing: 'border-box', background: 'radial-gradient(circle at 50% 45%, var(--bg-active, rgba(255,255,255,0.06)), transparent 70%)' };
 
 // ─── Lista blanca de HTML ─────────────────────────────────────────────────────
 // El contenido lo escribe el DM de cada campaña y lo ven sus jugadores, y
@@ -102,7 +106,7 @@ function transformImages(content, campaignId) {
     const style = dims
       ? 'max-width:100%;height:auto;border-radius:8px;margin:12px 0;border:1px solid var(--border-card);'
       : 'max-width:100%;height:auto;border-radius:8px;margin:24px 0;border:1px solid var(--border-card);';
-    return `\n\n<img src="${imageUrl(campaignId, name)}" alt="${escapeHtml(alt || '')}"${attrs} loading="lazy" style="${style}" />\n\n`;
+    return `\n\n<img src="${imageUrl(campaignId, name)}?w=1600" alt="${escapeHtml(alt || '')}"${attrs} loading="lazy" style="${style}" />\n\n`;
   };
 
   return content
@@ -118,7 +122,7 @@ function transformImages(content, campaignId) {
 // que contiene), cuántas páginas hay dentro y una flecha de «entrar».
 function Mosaic({ covers, height }) {
   const img = (src, extra) => (
-    <img key={src} src={src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block', ...extra }} />
+    <SmartImg key={src} src={src} alt="" loading="lazy" cutoutStyle={CUTOUT} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block', ...extra }} />
   );
   const n = covers.length;
   const grid = n >= 4 ? { gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr' }
@@ -156,11 +160,11 @@ function CollectionCard({ href, children, page, spoilers, isPrivate }) {
       }}>
         <div style={{ position: 'relative', height: `${H}px` }}>
           {own ? (
-            <img src={own} alt={String(children)} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }} />
+            <SmartImg src={own} alt={String(children)} loading="lazy" cutoutStyle={CUTOUT} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }} />
           ) : covers.length >= 2 ? (
             <Mosaic covers={covers} height={`${H}px`} />
           ) : covers.length === 1 ? (
-            <img src={covers[0]} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block', filter: 'saturate(0.85)' }} />
+            <SmartImg src={covers[0]} alt="" loading="lazy" cutoutStyle={CUTOUT} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block', filter: 'saturate(0.85)' }} />
           ) : (
             <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--accent-2)', background: 'radial-gradient(circle at 50% 40%, var(--bg-active), var(--bg-card) 70%)' }}>
               <svg width="54" height="54" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
@@ -221,10 +225,11 @@ function PhotoCard({ href, children, imageUrl: src, spoilers, isPrivate }) {
         }}
       >
         {src ? (
-          <img
+          <SmartImg
             src={src}
             alt={String(children)}
             loading="lazy"
+            cutoutStyle={CUTOUT}
             style={{ width: '100%', height: '190px', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
           />
         ) : (

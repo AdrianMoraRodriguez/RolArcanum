@@ -51,6 +51,7 @@ Cada campaña tiene sus jugadores, su tema visual, su plantilla de fichas y su p
 - **Niebla de guerra** con visión de los PJ, **paredes y puertas**, luces fijas, en cono o que lleva una ficha, y lo explorado en penumbra.
 - Visión compartida o individual por jugador.
 - Iniciativa, PV y estados de los enemigos, en tiempo real para toda la mesa.
+- **Zonas** de hechizos, humo, fuego o luz, con duración en rondas y pegadas a fichas; las paredes las cortan y el humo tapa la vista. Efectos propios que el DM acepta.
 - El servidor no manda a los jugadores lo que no pueden ver.
 
 </td>
@@ -78,7 +79,8 @@ Cada campaña tiene sus jugadores, su tema visual, su plantilla de fichas y su p
 <td valign="top">
 
 ### 🎭 Para el DM
-- **Enseñar** una imagen, un texto o una página en mitad de la partida, con tiempo límite y de un solo vistazo.
+- **Enseñar** una imagen, un texto o una página en mitad de la partida; con tiempo límite, solo en directo.
+- **Explorador de páginas** para enseñar, ocultar, mover o borrar muchas a la vez, y **galería** de imágenes.
 - **Vista de jugador** para ver la wiki como la ve cada uno.
 - **Pantalla de inicio por bloques**: portada, textos, destacados, party, cita aleatoria, cuenta atrás… y quién ve cada uno.
 - Tablas aleatorias, generador de PNJ y copias de seguridad.
@@ -89,7 +91,8 @@ Cada campaña tiene sus jugadores, su tema visual, su plantilla de fichas y su p
 ### ✨ Para todos
 - Mensajes privados y de grupo, notas personales y notificaciones (también **push** y Telegram).
 - **Temas** por campaña, editables.
-- Perfiles con personaje principal.
+- Perfiles con personaje principal y fotos que se **encuadran antes de subirlas**.
+- **Buzón de sugerencias** y aviso de **novedades** en cada versión.
 - Instalable como app (PWA) y pensado para el móvil.
 
 </td>
@@ -189,8 +192,46 @@ sync_obsidian.py  sincronización con el vault de Obsidian
    npm run dev        # http://localhost:3000
    ```
 
+5. **Marca quién es el desarrollador** (recibe el buzón de sugerencias):
+   ```sql
+   update users set is_dev = true where username = 'TuUsuario';
+   ```
+
 > [!TIP]
 > Si `npm run dev` se queda recargando la página sin parar después de actualizar, borra la caché: `rm -rf .next && npm install`.
+
+<br />
+
+## ✦ Imágenes y plan gratis de Supabase
+
+El plan gratis da 1 GB de almacén y 5 GB de transferencia al mes. Para no gastarlos:
+
+- Las imágenes se recomprimen a WebP al subirlas (mismo tamaño en píxeles y mismo nombre).
+- Se sirven con enlaces estables (`/api/m/…`) que el navegador y la CDN de Vercel guardan: cada imagen sale de Supabase muy pocas veces.
+- Las cuadrículas y tarjetas piden miniaturas.
+- El servidor recuerda las páginas y solo las vuelve a leer cuando cambian.
+
+Para recomprimir las imágenes que ya estaban subidas (guarda copia de las originales en `copia-imagenes/`):
+
+```bash
+node tools/optimizar-imagenes.mjs            # simulación: cuánto se ahorraría
+node tools/optimizar-imagenes.mjs --aplicar  # hacerlo
+node tools/optimizar-imagenes.mjs --restaurar  # volver a subir las originales
+```
+
+Con Pillow instalado (`pip install pillow`), `sync_obsidian.py` también sube las imágenes recomprimidas.
+
+<br />
+
+## ✦ Versiones y novedades
+
+Arcanum usa [versionado semántico](https://semver.org/lang/es/) (`MAYOR.MENOR.PARCHE`) y cada versión tiene nombre. Para anunciar una actualización:
+
+1. Añade la versión **arriba del todo** en `lib/changelog.js`: número, nombre, fecha y lo nuevo (con una parte `dm` solo para los DM).
+2. Sube el mismo número en `"version"` de `package.json`.
+3. Haz el commit. Cada usuario verá «Qué hay de nuevo» una vez, la próxima vez que entre. Un commit que no añade versión no avisa a nadie.
+
+Todas las versiones están en `/novedades`.
 
 <br />
 

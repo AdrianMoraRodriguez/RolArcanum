@@ -8,6 +8,7 @@
 import { apiHandler, HttpError, requireMember, db, check } from '../../../../../../../lib/api';
 import { TOKEN_COLUMNS, loadTokens, mapVision, normalizeFog, playersSee, requireMap, visionFor, sanitizeTokenInput, tokenPayload } from '../../../../../../../lib/maps';
 import { broadcast } from '../../../../../../../lib/liveServer';
+import { normalizeZones } from '../../../../../../../lib/zones';
 
 async function requireToken(map, tid) {
   if (typeof tid !== 'string' || !/^[0-9a-f-]{36}$/i.test(tid)) throw new HttpError(404, 'Ficha no encontrada');
@@ -45,6 +46,10 @@ export default apiHandler({
     } else {
       await broadcast(member.campaignId, 'token', { mapId: map.id, token: tokenPayload(saved, member.campaignId) });
     }
+    // Si lleva zonas pegadas (un aura), se mueven con ella: que todos recarguen el mapa.
+    if ((saved.x !== token.x || saved.y !== token.y) && normalizeZones(map.zones).some(z => z.attach === token.id)) {
+      await broadcast(member.campaignId, 'map', { mapId: map.id });
+    }
     res.status(200).json({ token: tokenPayload(saved, member.campaignId) });
   },
 
@@ -53,6 +58,13 @@ export default apiHandler({
     const map = await requireMap(member, req.query.id);
     const token = await requireToken(map, req.query.tid);
     check(await db().from('map_tokens').delete().eq('id', token.id));
+    // Las zonas que iban pegadas a la ficha se quedan donde estaba.
+    const zones = normalizeZones(map.zones);
+    if (zones.some(z => z.attach === token.id)) {
+      const next = zones.map(z => (z.attach === token.id ? { ...z, attach: null, x: token.x, y: token.y } : z));
+      check(await db().from('battle_maps').update({ zones: next }).eq('id', map.id));
+      await broadcast(member.campaignId, 'map', { mapId: map.id });
+    }
     if (token.combatant_id) {
       const e = check(await db().from('encounters').select('id, combatants').eq('id', map.encounter_id).maybeSingle());
       if (e) {

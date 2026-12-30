@@ -1,6 +1,7 @@
 import { apiHandler, HttpError, requireMember, readRawBody } from '../../../../../lib/api';
 import { imageBaseName, IMAGE_EXTENSIONS } from '../../../../../lib/wiki';
 import { bucket, imagePath, mimeFromName, objectExists } from '../../../../../lib/storage';
+import { compressImage } from '../../../../../lib/compressImage';
 
 // Vercel limita el cuerpo de las peticiones a ~4,5 MB.
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -33,8 +34,10 @@ export default apiHandler({
       if (i > 200) throw new HttpError(409, 'Demasiadas imágenes con el mismo nombre');
     }
 
-    const { error } = await bucket().upload(imagePath(member.campaignId, name), body, {
-      contentType: mimeFromName(name),
+    // Se recomprime (WebP) pero conserva el nombre: `![[nombre.png]]` sigue igual.
+    const small = await compressImage(body, ext);
+    const { error } = await bucket().upload(imagePath(member.campaignId, name), small.buf, {
+      contentType: small.contentType || mimeFromName(name),
       upsert: false,
     });
     if (error) throw error;

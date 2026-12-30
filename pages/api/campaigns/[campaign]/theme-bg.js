@@ -1,7 +1,8 @@
 // Imagen de fondo de un tema de la campaña. ?id=<id del tema>
 
+import { mediaUrl } from '../../../../lib/mediaUrl';
 import { apiHandler, HttpError, requireMember, readRawBody, db, check } from '../../../../lib/api';
-import { bucket, mimeFromName, signedUrl } from '../../../../lib/storage';
+import { bucket, mimeFromName } from '../../../../lib/storage';
 import { streamFromStorage } from '../../../../lib/media';
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -27,9 +28,9 @@ export default apiHandler({
     const themes = await loadThemes(member.campaignId);
     const theme = themes[findTheme(themes, req.query.id)];
     if (theme.image && req.query.raw === '1') return streamFromStorage(res, theme.image);
-    const url = theme.image ? await signedUrl(theme.image, 3600) : null;
+    const url = theme.image ? mediaUrl(theme.image) : null;
     if (!url) throw new HttpError(404, 'Sin imagen de fondo');
-    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.setHeader('Cache-Control', 'private, max-age=21600');
     res.redirect(302, url);
   },
 

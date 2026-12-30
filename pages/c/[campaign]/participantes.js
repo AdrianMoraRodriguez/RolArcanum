@@ -2,6 +2,7 @@ import Link from 'next/link';
 import CampaignShell from '../../../components/CampaignShell';
 import { Avatar, RoleBadge } from '../../../components/ui';
 import { campaignBase } from '../../../lib/wiki';
+import SmartImg from '../../../components/SmartImg';
 
 // Tarjeta de un participante: arriba su personaje (el principal, o el del
 // DM) con su imagen; abajo, quién lo juega.
@@ -18,7 +19,7 @@ function ParticipantCard({ member, isMe, href }) {
     >
       <div style={{ aspectRatio: '4 / 3', position: 'relative', background: 'linear-gradient(135deg, var(--bg-hover), var(--bg-card))', flexShrink: 0 }}>
         {character?.imageUrl ? (
-          <img src={character.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          <SmartImg cutoutStyle={{ padding: '6%', boxSizing: 'border-box' }} src={character.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         ) : (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {character

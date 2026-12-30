@@ -256,7 +256,7 @@ function ShowSender({ ctx }) {
               </div>
               {duration > 0 && (
                 <div style={{ color: 'var(--text-6)', fontSize: '12px', marginTop: '6px' }}>
-                  Les sale con cuenta atrás y desaparece al acabar. Pasado el tiempo ya no se puede volver a abrir.
+                  En directo: les sale con cuenta atrás y desaparece al acabar. Solo lo ven quienes estén en la web en esos segundos; después no se puede abrir ni desde el aviso.
                 </div>
               )}
             </div>
@@ -293,21 +293,21 @@ function ShowSender({ ctx }) {
 
 function ShowOverlay({ item, onClose, campaignId }) {
   const router = useRouter();
-  // Cuenta atrás: la que te queda según el servidor (empezó la primera vez
-  // que lo abriste; reabrirlo no la reinicia).
-  const total = item.duration && !item.expired ? (item.remaining ?? item.duration) : 0;
-  const [left, setLeft] = useState(total);
-  const [timeUp, setTimeUp] = useState(Boolean(item.expired));
+  // Cuenta atrás en directo: la misma para todos, desde que el DM lo enseñó
+  // (endsAt se fija al recibirlo, con lo que quedaba según el servidor).
+  const total = item.duration && !item.expired ? item.duration : 0;
+  const end = item.endsAt || (Date.now() + total * 1000);
+  const [left, setLeft] = useState(total ? Math.max(0, (end - Date.now()) / 1000) : 0);
+  const [timeUp, setTimeUp] = useState(Boolean(item.expired) || (total > 0 && end <= Date.now()));
   useEffect(() => {
-    if (!total) return undefined;
-    const end = Date.now() + total * 1000;
+    if (!total || end <= Date.now()) return undefined;
     const t = setInterval(() => {
       const ms = end - Date.now();
       setLeft(Math.max(0, ms / 1000));
       if (ms <= 0) { clearInterval(t); setTimeUp(true); try { navigator.vibrate?.([80, 60, 80]); } catch { /* nada */ } }
     }, 100);
     return () => clearInterval(t);
-  }, [total]);
+  }, [total, end]);
   // Al acabarse, se ve «Se acabó el tiempo» un momento y se cierra solo.
   useEffect(() => {
     if (!timeUp || !total) return undefined;
@@ -364,7 +364,7 @@ function ShowOverlay({ item, onClose, campaignId }) {
             <div style={{ color: '#fff', fontSize: '22px', fontWeight: 700, fontFamily: 'var(--font-display, inherit)' }}>Se acabó el tiempo</div>
             {item.expired && (
               <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px', marginTop: '6px' }}>
-                {item.alreadySeen ? 'Ya lo viste: solo se podía ver una vez.' : `Solo se podía ver durante ${item.duration} segundos.`}
+                {item.alreadySeen ? 'Ya lo cerraste: solo se podía ver una vez.' : `Se enseñó en directo durante ${item.duration} segundos y ya terminó.`}
               </div>
             )}
           </div>
@@ -407,7 +407,13 @@ function ShowReceiver({ ctx }) {
 
   // Cada cosa se enseña una sola vez (aunque llegue por dos caminos).
   const push = useCallback((items, { again = false } = {}) => {
-    const fresh = items.filter(i => again || !seenRef.current.has(i.id));
+    const now = Date.now();
+    const fresh = items
+      // Lo que tenía tiempo y ya pasó no se enseña al llegar (solo se ve en
+      // directo); desde el aviso sí, para decir que ya terminó.
+      .filter(i => again || !i.expired)
+      .filter(i => again || !seenRef.current.has(i.id))
+      .map(i => ({ ...i, endsAt: i.remaining ? now + i.remaining * 1000 : null }));
     if (!fresh.length) return;
     fresh.forEach(i => seenRef.current.add(i.id));
     setQueue(q => [...q, ...fresh.filter(i => !q.some(x => x.id === i.id))]);
@@ -462,6 +468,10 @@ function ShowReceiver({ ctx }) {
   }, [base, ctx.viewAs, head]);
 
   const current = queue[0];
+  // Si mientras veía otra cosa se le pasó el tiempo a la siguiente, se salta.
+  useEffect(() => {
+    if (current?.endsAt && current.endsAt <= Date.now()) setQueue(q => q.slice(1));
+  }, [current]);
   if (!current) return null;
   return <ShowOverlay key={current.id} item={current} campaignId={campaignId} onClose={close} />;
 }

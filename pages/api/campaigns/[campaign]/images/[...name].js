@@ -1,6 +1,9 @@
-import { apiHandler, HttpError, requireMember, db, check, escapeLike } from '../../../../../lib/api';
+import { apiHandler, HttpError, requireMember } from '../../../../../lib/api';
+import { allPages } from '../../../../../lib/pagesCache';
 import { canViewPage, contentForRole, extractImageNames, imageBaseName } from '../../../../../lib/wiki';
-import { imagePath, signedUrl } from '../../../../../lib/storage';
+import { imagePath } from '../../../../../lib/storage';
+import { mediaUrl } from '../../../../../lib/mediaUrl';
+import { campaignMediaRev } from '../../../../../lib/mediaRev';
 import { streamFromStorage } from '../../../../../lib/media';
 
 // Sirve una imagen del bucket privado. Un DM ve cualquier imagen de su
@@ -8,24 +11,16 @@ import { streamFromStorage } from '../../../../../lib/media';
 // (y fuera de las secciones DM).
 async function playerCanSee(member, name) {
   const lower = name.toLowerCase();
-  const variants = [...new Set([name, encodeURIComponent(name), name.replace(/ /g, '%20')])];
-  // Valores entre comillas: así comas, paréntesis o puntos del nombre no
-  // rompen la sintaxis de filtros de PostgREST.
-  const quote = v => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-  const filter = variants.map(v => `content.ilike.${quote(`%${escapeLike(v)}%`)}`).join(',');
-
-  const candidates = check(
-    await db()
-      .from('pages')
-      .select('visibility, allowed_users, content')
-      .eq('campaign_id', member.campaignId)
-      .or(filter)
-  );
-
-  return candidates.some(page =>
-    canViewPage(page, member) &&
-    extractImageNames(contentForRole(page.content, member.role)).some(n => n.toLowerCase() === lower)
-  );
+  const variants = [...new Set([name, encodeURIComponent(name), name.replace(/ /g, '%20')].map(v => v.toLowerCase()))];
+  // Las páginas vienen de la caché del servidor (lib/pagesCache): comprobar
+  // cada imagen ya no vuelve a leer la wiki de Supabase.
+  const pages = await allPages(member.campaignId);
+  return pages.some(page => {
+    if (!canViewPage(page, member)) return false;
+    const text = String(page.content || '').toLowerCase();
+    if (!variants.some(v => text.includes(v))) return false;
+    return extractImageNames(contentForRole(page.content, member.role)).some(n => n.toLowerCase() === lower);
+  });
 }
 
 export default apiHandler({
@@ -40,12 +35,11 @@ export default apiHandler({
     }
 
     if (req.query.raw === '1') return streamFromStorage(res, imagePath(member.campaignId, name));
-    const url = await signedUrl(imagePath(member.campaignId, name), 3600);
-    if (!url) throw new HttpError(404, 'Imagen no encontrada');
+    const url = mediaUrl(imagePath(member.campaignId, name), { rev: await campaignMediaRev(member.campaignId), w: req.query.w });
 
-    // El enlace dura al menos una hora y se repite: el navegador recuerda la
-    // redirección 50 minutos y la imagen la tiene en caché.
-    res.setHeader('Cache-Control', 'private, max-age=3000');
+    // El enlace de destino es estable (lib/mediaUrl): el navegador recuerda la
+    // redirección unas horas y la imagen la tiene en caché mucho más.
+    res.setHeader('Cache-Control', 'private, max-age=21600');
     res.redirect(302, url);
   },
 });

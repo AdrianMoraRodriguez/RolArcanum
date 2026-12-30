@@ -3,6 +3,7 @@
 // están dentro de secciones DM). Cada página lleva su sección (`group`): la
 // página índice a la que pertenece.
 
+import { allPages } from '../../../../lib/pagesCache';
 import { apiHandler, requireMember, db, check } from '../../../../lib/api';
 import { canViewPage, contentForRole, resolveWikiLink, wikiLinkTargets } from '../../../../lib/wiki';
 import { notModified, pagesVersion, sendJsonRaw } from '../../../../lib/pages';
@@ -12,10 +13,7 @@ export default apiHandler({
     const member = await requireMember(req, req.query.campaign);
     // Sin cambios en las páginas desde la última vez: 304 sin leerlas.
     if (notModified(req, res, await pagesVersion(member, 'graph'))) return;
-    const rows = check(
-      await db().from('pages').select('slug, title, visibility, allowed_users, is_index, is_subindex, content')
-        .eq('campaign_id', member.campaignId)
-    ).filter(p => canViewPage(p, member));
+    const rows = (await allPages(member.campaignId)).filter(p => canViewPage(p, member));
 
     // Sección (página índice) de cada página: la del índice cuya carpeta la
     // contiene (la más concreta); si no hay, un índice que la enlace.

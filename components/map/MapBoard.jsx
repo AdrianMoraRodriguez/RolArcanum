@@ -8,6 +8,8 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo,
 import { useMovingLayer } from '../../hooks/useMovingLayer';
 import { colorByKey } from '../../lib/enemies';
 import { conePoints, decodeExplored, exploredAt, isVisibleAt, shapePolygon } from '../../lib/vision';
+import { zonePolygon } from '../../lib/zones';
+import { ZoneLayer } from './Zones';
 
 const KIND_COLOR = { pc: '#e8b04a', npc: '#94a3b8', enemy: '#ef4444' };
 const LONG_PRESS_MS = 550;
@@ -89,6 +91,7 @@ const MapBoard = forwardRef(function MapBoard({
   imageUrl, grid, fog, walls = [], lights = [], vision = null, explored = null, tokens, isDM, me,
   mode, fogOp = 'reveal', fogShape = 'rect', coneAngle = 60, wallDoor = false, eraser = false,
   selectedId, selectedLightId, remoteDrags = {}, pings = [], movementFor,
+  zones = [], effects = [], zoneTool = null, selectedZoneId = null, canEditZone = () => false, onZoneCreate, onZoneMove, onSelectZone,
   onSelect, onMove, onDragLive, onPing, onFogShape, onFogErase, onWallsChange, onLightsChange, onSelectLight, onSize, canMove,
 }, ref) {
   const boxRef = useRef(null);
@@ -104,6 +107,7 @@ const MapBoard = forwardRef(function MapBoard({
   const [draft, setDraft] = useState(null);         // forma que se dibuja { a, b }
   const [poly, setPoly] = useState(null);           // polígono o cadena de paredes [{x,y}]
   const [hover, setHover] = useState(null);
+  const [zdraft, setZdraft] = useState(null);       // zona que se dibuja { a, b }
   const act = useRef(null);                         // gesto en curso
   const pointers = useRef(new Map());
   const lastLive = useRef(0);
@@ -156,7 +160,7 @@ const MapBoard = forwardRef(function MapBoard({
   }, [fit]);
 
   // Al cambiar de herramienta se descarta lo que estuviera a medias.
-  useEffect(() => { setPoly(null); setDraft(null); setRuler(null); }, [mode, fogShape]);
+  useEffect(() => { setPoly(null); setDraft(null); setRuler(null); setZdraft(null); }, [mode, fogShape]);
 
   // Esc: cancelar; Intro: cerrar el polígono / terminar la pared.
   const polyRef = useRef(poly);
@@ -307,6 +311,21 @@ const MapBoard = forwardRef(function MapBoard({
       return;
     }
     if (mode === 'ping') { onPing?.(w.x, w.y); act.current = { type: 'done' }; return; }
+    if (mode === 'zones') {
+      const zoneEl = e.target.closest?.('[data-zone]');
+      const z = zoneEl && zones.find(x => x.id === zoneEl.dataset.zone);
+      if (z) {
+        onSelectZone?.(z.id);
+        act.current = canEditZone(z) && !z.attach
+          ? { type: 'zone', id: z.id, start: w, origin: { x: z.x, y: z.y }, moved: false, sx: e.clientX, sy: e.clientY }
+          : { type: 'done' };
+        return;
+      }
+      // Desde una ficha, la zona sale de su centro (conos y líneas de un hechizo).
+      const o = token ? { x: token.x, y: token.y } : zoneTool?.shape === 'circle' ? snapToGrid(w.x, w.y, grid, 2) : w;
+      act.current = { type: 'zdraw', a: o, sx: e.clientX, sy: e.clientY, moved: false };
+      return;
+    }
     if (mode === 'fog' && isDM && !eraser && fogShape !== 'poly') { setDraft({ a: w, b: w }); act.current = { type: 'draw', a: w }; return; }
 
     // Herramientas de clic (paredes, luces, polígono, goma) y mover el mapa.
@@ -348,7 +367,13 @@ const MapBoard = forwardRef(function MapBoard({
       if (a.moved) setView({ ...a.view, x: a.view.x + dx, y: a.view.y + dy });
       return;
     }
-    if (a.type === 'token' || a.type === 'light') {
+    if (a.type === 'zdraw') {
+      if (!a.moved && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) < MOVE_SLOP) return;
+      a.moved = true;
+      setZdraft({ a: a.a, b: toWorld(e.clientX, e.clientY) });
+      return;
+    }
+    if (a.type === 'token' || a.type === 'light' || a.type === 'zone') {
       if (!a.moved && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) < MOVE_SLOP) return;
       a.moved = true;
       const w = toWorld(e.clientX, e.clientY);
@@ -383,6 +408,21 @@ const MapBoard = forwardRef(function MapBoard({
       const p = snapToGrid(a.origin.x + (w.x - a.start.x), a.origin.y + (w.y - a.start.y), grid);
       onLightsChange?.(lights.map(l => (l.id === a.id ? { ...l, x: p.x, y: p.y } : l)));
       setDrag(null);
+    }
+    if (a.type === 'zone' && a.moved) {
+      const w = toWorld(e.clientX, e.clientY);
+      const z = zones.find(x => x.id === a.id);
+      const raw = { x: a.origin.x + (w.x - a.start.x), y: a.origin.y + (w.y - a.start.y) };
+      const p = z?.shape === 'circle' ? snapToGrid(raw.x, raw.y, grid, 2) : raw;
+      onZoneMove?.(a.id, Math.round(p.x), Math.round(p.y));
+      setDrag(null);
+    }
+    if (a.type === 'zdraw') {
+      if (a.moved) {
+        const z = zoneFromDrag({ a: a.a, b: toWorld(e.clientX, e.clientY) });
+        if (z) onZoneCreate?.(z);
+      } else onSelectZone?.(null);
+      setZdraft(null);
     }
     if (a.type === 'pan' && !a.moved && a.click) onClickTool(a.click, e);
     if (a.type === 'draw' && draft) {
@@ -423,15 +463,68 @@ const MapBoard = forwardRef(function MapBoard({
     rulerLabel = parts.join(' · ');
   }
 
+  const cell = grid?.size || 70;
+  // Zona a partir de un arrastre: desde el origen, tamaño y dirección en casillas.
+  function zoneFromDrag(d) {
+    const len = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
+    if (!zoneTool) return null;
+    const shape = zoneTool.shape || 'circle';
+    const raw = shape === 'square' ? (len * 2) / cell : len / cell;
+    const size = Math.max(0.5, Math.round(raw * 2) / 2);
+    const dir = Math.round((Math.atan2(d.b.y - d.a.y, d.b.x - d.a.x) * 180) / Math.PI);
+    return { effect: zoneTool.effect, shape, angle: zoneTool.angle, width: zoneTool.width, x: Math.round(d.a.x), y: Math.round(d.a.y), size, dir: ((dir % 360) + 360) % 360 };
+  }
+
   const inv = 1 / view.s; // para que textos y bordes no se escalen con el zoom
   // Fichas que los jugadores no ven (marca para el DM), calculado una vez por
   // cambio de fichas o de visión, no en cada movimiento del ratón.
   const unseenIds = useMemo(() => new Set(isDM && fogOn
     ? tokens.filter(t => t.kind !== 'pc' && !t.hidden && !isVisibleAt({ x: t.x, y: t.y }, vision)).map(t => t.id)
     : []), [tokens, vision, isDM, fogOn]);
+  // Polígono de cada zona: el del servidor (ya recortado por las paredes),
+  // desplazado mientras se arrastra la zona o la ficha a la que va pegada.
+  const posOf = id => {
+    if (drag && drag.id === id) return drag;
+    return remoteDrags[id] || null;
+  };
+  // Dónde está ahora el origen de la zona (ficha arrastrada, ficha movida o
+  // la propia zona arrastrada) frente al origen con el que se calculó `poly`.
+  const zoneNow = z => {
+    if (drag && drag.id === z.id) return { x: drag.x, y: drag.y };
+    if (z.attach) {
+      const t = tokens.find(x => x.id === z.attach);
+      if (t) return posOf(t.id) || { x: t.x, y: t.y };
+    }
+    return { x: z.x, y: z.y };
+  };
+  const zoneShift = z => {
+    const from = z.origin || { x: z.x, y: z.y };
+    const now = zoneNow(z);
+    return { dx: now.x - from.x, dy: now.y - from.y };
+  };
+  const zonePolyFor = z => {
+    if (!z.poly) return zonePolygon({ ...z, clip: false }, { cell, tokens, drags: drag ? { ...remoteDrags, [drag.id]: drag } : remoteDrags });
+    const base = z.poly;
+    const { dx, dy } = zoneShift(z);
+    return dx || dy ? base.map(p => ({ x: p.x + dx, y: p.y + dy })) : base;
+  };
+  const zoneLabelFor = (z, pts) => {
+    if (z.shape === 'circle' || z.shape === 'square') return zoneNow(z);
+    const c = pts.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
+    return { x: c.x / pts.length, y: c.y / pts.length };
+  };
+  let zdraftView = null;
+  if (zdraft) {
+    const z = zoneFromDrag(zdraft);
+    if (z) {
+      const pts = zonePolygon({ ...z, clip: false }, { cell });
+      const unit = grid?.unit ? ` · ${Math.round(z.size * grid.unit * 10) / 10} ${grid.unitLabel || ''}` : '';
+      zdraftView = { effect: z.effect, pts, label: z.shape === 'circle' || z.shape === 'square' ? { x: z.x, y: z.y } : zdraft.b, text: `${z.size} ${z.size === 1 ? 'casilla' : 'casillas'}${unit}` };
+    }
+  }
   const ordered = [...tokens].sort((a, b) => (a.defeated - b.defeated) || (a.id === drag?.id) - (b.id === drag?.id));
   const blur = Math.max(2, (grid?.size || 70) / 8);
-  const drawingTool = mode === 'ruler' || mode === 'ping' || (isDM && (mode === 'fog' || mode === 'walls' || mode === 'lights'));
+  const drawingTool = mode === 'ruler' || mode === 'ping' || mode === 'zones' || (isDM && (mode === 'fog' || mode === 'walls' || mode === 'lights'));
   const showWalls = isDM && (mode === 'walls' || (fogOn && mode === 'fog'));
   // La niebla (máscara con desenfoque, lo más caro de dibujar) no se rehace al
   // arrastrar fichas, medir o mover el mapa: solo si cambia lo que se ve.
@@ -514,6 +607,15 @@ const MapBoard = forwardRef(function MapBoard({
             </defs>
             <rect width={img.w} height={img.h} fill="url(#arcanum-grid)" />
           </svg>
+        )}
+
+        {/* Zonas (por debajo de fichas y niebla) */}
+        {img && (zones.length > 0 || zdraft) && (
+          <ZoneLayer
+            zones={zones} effects={effects} cell={cell} inv={inv} selectedId={selectedZoneId}
+            interactive={mode === 'zones'} canEdit={canEditZone} polyFor={zonePolyFor} labelFor={zoneLabelFor}
+            draft={zdraftView}
+          />
         )}
 
         {/* Fichas (cada una solo se vuelve a dibujar si cambia algo suyo) */}

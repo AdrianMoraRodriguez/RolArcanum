@@ -27,11 +27,14 @@ Uso:
   python3 sync_obsidian.py --reupload-images  vuelve a subir todas las imágenes
 
 Necesita en .env.local: NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.
-Dependencias: PyYAML (la misma que ya usaba updater.py).
+Dependencias: PyYAML (la misma que ya usaba updater.py). Opcional: Pillow
+(pip install pillow) para recomprimir las imágenes grandes al subirlas (WebP,
+mismo tamaño en píxeles y mismo nombre): ocupan y gastan mucho menos.
 """
 
 import argparse
 import hashlib
+import io
 import json
 import mimetypes
 import os
@@ -267,6 +270,42 @@ def index_images(*dirs):
     return found
 
 
+# ─── Recompresión de imágenes (opcional, con Pillow) ────────────────────────
+
+_PIL_TIP_SHOWN = False
+
+def compress_image(data, name):
+    """WebP con el mismo tamaño en píxeles si ahorra al menos un 20 %.
+    Devuelve (bytes, content_type o None si se deja tal cual)."""
+    global _PIL_TIP_SHOWN
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in ("png", "jpg", "jpeg", "bmp") or len(data) < 200 * 1024:
+        return data, None
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        if not _PIL_TIP_SHOWN:
+            print("   💡 Instala Pillow (pip install pillow) y las imágenes se subirán recomprimidas: ocupan mucho menos.")
+            _PIL_TIP_SHOWN = True
+        return data, None
+    try:
+        im = Image.open(io.BytesIO(data))
+        if getattr(im, "is_animated", False):
+            return data, None
+        im = ImageOps.exif_transpose(im)
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA" if ("A" in im.getbands() or im.mode == "P") else "RGB")
+        out = io.BytesIO()
+        png = ext in ("png", "bmp")
+        im.save(out, "WEBP", quality=90 if png else 86, method=5 if png else 4)
+        small = out.getvalue()
+        if len(small) < len(data) * 0.8:
+            return small, "image/webp"
+    except Exception:
+        pass
+    return data, None
+
+
 # ─── Cliente de Supabase (REST, sin dependencias) ───────────────────────────
 
 class Supabase:
@@ -438,8 +477,19 @@ def sync_campaign(db, folder, campaign_id, args, images_index):
         uploaded.append(name)
         if not args.dry_run:
             content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-            print(f"   [{len(uploaded)}/{len(pending)}] {name}")
-            db.upload(f"{campaign_id}/{key}", path.read_bytes(), content_type, upsert=args.reupload_images)
+            data, smaller_type = compress_image(path.read_bytes(), path.name)
+            note_size = f"  ({len(path.read_bytes()) // 1024} KB → {len(data) // 1024} KB)" if smaller_type else ""
+            print(f"   [{len(uploaded)}/{len(pending)}] {name}{note_size}")
+            db.upload(f"{campaign_id}/{key}", data, smaller_type or content_type, upsert=args.reupload_images)
+
+    # Si se han sustituido imágenes que ya existían, que la web deje de servir
+    # las viejas que tenga en caché (enlaces estables, ver lib/mediaUrl.js).
+    if args.reupload_images and uploaded and not args.dry_run:
+        rev = int((datetime.now(timezone.utc) - datetime(2026, 1, 1, tzinfo=timezone.utc)).total_seconds())
+        try:
+            db.request("PATCH", f"/rest/v1/campaigns?id=eq.{urllib.parse.quote(campaign_id)}", {"media_rev": rev})
+        except RuntimeError as err:
+            print(f"   (no se pudo avisar a la web del cambio de imágenes: {err})")
 
     # Resumen
     def show(label, items, icon):

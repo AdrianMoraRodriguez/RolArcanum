@@ -3,7 +3,9 @@
 
 import { apiHandler, HttpError, requireMember, db, check } from '../../../../../../../../lib/api';
 import { requireMap } from '../../../../../../../../lib/maps';
-import { imagePath, signedUrl } from '../../../../../../../../lib/storage';
+import { imagePath } from '../../../../../../../../lib/storage';
+import { mediaUrl } from '../../../../../../../../lib/mediaUrl';
+import { campaignMediaRev } from '../../../../../../../../lib/mediaRev';
 import { streamFromStorage } from '../../../../../../../../lib/media';
 
 export default apiHandler({
@@ -16,9 +18,8 @@ export default apiHandler({
     if (!t || !t.image?.startsWith('wiki:') || (t.hidden && member.role !== 'dm')) throw new HttpError(404, 'Sin imagen');
     const path = imagePath(member.campaignId, t.image.slice(5));
     if (req.query.raw === '1') return streamFromStorage(res, path);
-    const url = await signedUrl(path, 3600);
-    if (!url) throw new HttpError(404, 'Sin imagen');
-    res.setHeader('Cache-Control', 'private, max-age=600');
+    const url = mediaUrl(path, { rev: await campaignMediaRev(member.campaignId), w: req.query.w || 320 });
+    res.setHeader('Cache-Control', 'private, max-age=21600');
     res.redirect(302, url);
   },
 });

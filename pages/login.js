@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import PasswordReveal from '../components/PasswordReveal';
 import { useRouter } from 'next/router';
 import { BRAND, BrandScreen, Divider, Emblem, OrnateCard, Wordmark } from '../components/brand/Brand';
 
@@ -112,18 +113,20 @@ export default function Login() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
             <label htmlFor="password" style={label}>Contraseña</label>
-            <input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              onFocus={() => setFocusedField('password')}
-              onBlur={() => setFocusedField(null)}
-              disabled={loading}
-              style={inputStyle('password')}
-              autoComplete="current-password"
-            />
+            <PasswordReveal color="rgba(241,234,216,0.6)" render={(type, pad) => (
+              <input
+                id="password"
+                type={type}
+                placeholder="••••••••"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                disabled={loading}
+                style={{ ...inputStyle('password'), ...pad }}
+                autoComplete="current-password"
+              />
+            )} />
           </div>
 
           {error && (

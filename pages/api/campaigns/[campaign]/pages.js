@@ -1,6 +1,7 @@
 import { apiHandler, requireMember, db, check } from '../../../../lib/api';
 import { canViewPage, contentForRole, resolveWikiLink, wikiLinkTargets } from '../../../../lib/wiki';
-import { PAGE_META_COLUMNS, notModified, pageMeta, pagesVersion, sendJsonRaw } from '../../../../lib/pages';
+import { notModified, pageMeta, pagesVersion, sendJsonRaw } from '../../../../lib/pages';
+import { allPages, pagesStamp } from '../../../../lib/pagesCache';
 
 // Lista de páginas que el usuario puede ver (sin el contenido), con la
 // primera imagen de cada una para las cuadrículas de fotos y, en índices y
@@ -9,15 +10,10 @@ export default apiHandler({
   GET: async (req, res) => {
     const member = await requireMember(req, req.query.campaign);
     // Si el navegador ya tiene esta versión de la lista, 304 sin leer la wiki.
-    if (notModified(req, res, await pagesVersion(member, 'pages'))) return;
+    const stamp = await pagesStamp(member.campaignId);
+    if (notModified(req, res, await pagesVersion(member, 'pages', stamp))) return;
 
-    const rows = check(
-      await db()
-        .from('pages')
-        .select(`${PAGE_META_COLUMNS}, content`)
-        .eq('campaign_id', member.campaignId)
-        .order('slug', { ascending: true })
-    );
+    const rows = await allPages(member.campaignId, stamp);
 
     const visible = rows.filter(page => canViewPage(page, member));
     const filtered = new Map(visible.map(page => [page.slug, contentForRole(page.content, member.role)]));

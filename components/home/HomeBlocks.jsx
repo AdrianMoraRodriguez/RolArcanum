@@ -10,6 +10,7 @@ import { getPageMeta, isMainIndexPage } from '../WikiLayout';
 import { Avatar } from '../ui';
 import { api } from '../../lib/client';
 import { wikiHref } from '../../lib/wiki';
+import SmartImg from '../SmartImg';
 
 // El visor de markdown solo se descarga si hay algún bloque de texto.
 const WikiContent = dynamic(() => import('../WikiContent'), { ssr: false, loading: () => <div style={{ color: 'var(--text-6)', fontSize: '13px' }}>Cargando…</div> });
@@ -17,6 +18,8 @@ const WikiContent = dynamic(() => import('../WikiContent'), { ssr: false, loadin
 export const sectionTitle = {
   color: 'var(--text-5)', fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', margin: '0 0 12px',
 };
+// Recortes (PNG sin fondo): enteros y con un halo suave detrás.
+const CUTOUT = { padding: '8%', boxSizing: 'border-box', background: 'radial-gradient(circle at 50% 45%, var(--bg-active, rgba(255,255,255,0.06)), transparent 70%)' };
 const card = { background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '12px' };
 
 function Title({ children, count }) {
@@ -110,8 +113,10 @@ function PageCard({ page, campaignId }) {
   return (
     <Link href={wikiHref(campaignId, page.slug)} style={{ textDecoration: 'none' }}>
       <div className="home-card" style={{ ...card, overflow: 'hidden', height: '100%', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ aspectRatio: '16 / 10', background: page.image ? `#0b0a10 center / cover no-repeat url("${page.image}")` : 'linear-gradient(135deg, var(--bg-hover), var(--bg-card))', display: 'grid', placeItems: 'center', color: 'var(--text-6)', fontSize: '28px' }}>
-          {!page.image && '📜'}
+        <div style={{ aspectRatio: '16 / 10', background: page.image ? 'var(--bg-card)' : 'linear-gradient(135deg, var(--bg-hover), var(--bg-card))', display: 'grid', placeItems: 'center', color: 'var(--text-6)', fontSize: '28px', overflow: 'hidden' }}>
+          {page.image
+            ? <SmartImg src={page.image} alt="" loading="lazy" cutoutStyle={CUTOUT} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }} />
+            : '📜'}
         </div>
         <div style={{ padding: '10px 12px 12px' }}>
           <div style={{ color: 'var(--text-1)', fontWeight: 600, fontSize: '14px', lineHeight: 1.3 }}>{page.title}</div>
@@ -245,7 +250,7 @@ function Links({ block }) {
 
 function ImageBlock({ block, ctx }) {
   if (!block.imageUrl) return ctx.isDM ? <Empty>Sube una imagen en «Editar inicio».</Empty> : null;
-  const img = <img src={block.imageUrl} alt={block.caption || block.title || ''} style={{ display: 'block', width: '100%', maxHeight: '560px', objectFit: 'cover', borderRadius: '12px' }} />;
+  const img = <SmartImg src={block.imageUrl} cutoutStyle={{ objectFit: 'contain', background: 'none' }} alt={block.caption || block.title || ''} style={{ display: 'block', width: '100%', maxHeight: '560px', objectFit: 'cover', borderRadius: '12px' }} />;
   const inner = /^https:/i.test(block.href || '') ? <a href={block.href} target="_blank" rel="noopener noreferrer">{img}</a> : block.href ? <Link href={block.href}>{img}</Link> : img;
   return (
     <figure style={{ margin: 0 }}>

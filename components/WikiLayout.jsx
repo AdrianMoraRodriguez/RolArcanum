@@ -12,6 +12,7 @@ import dynamic from 'next/dynamic';
 const SearchPalette = dynamic(() => import('./SearchPalette'), { ssr: false });
 import { campaignBase, encodeWikiSlug, wikiHref } from '../lib/wiki';
 import { useLive } from '../lib/live';
+import SmartImg from './SmartImg';
 
 export { encodeWikiSlug };
 
@@ -38,6 +39,25 @@ function MapIcon() {
     <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z" />
       <path d="M9 4v13M15 6.5v13" />
+    </svg>
+  );
+}
+
+function TreeIcon() {
+  return (
+    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2h9A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+      <path d="M8 12h8M8 15.5h5" />
+    </svg>
+  );
+}
+
+function ImagesIcon() {
+  return (
+    <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="m21 16-5-5-8 8" />
     </svg>
   );
 }
@@ -735,6 +755,8 @@ const ICON_MAP = {
   calendar:  CalendarIcon,
   eye:       EyeIcon,
   upload:    UploadIcon,
+  tree:      TreeIcon,
+  images:    ImagesIcon,
   map:       MapIcon,
   megaphone: MegaphoneIcon,
   users:     UsersIcon,
@@ -1066,7 +1088,7 @@ export default function WikiLayout({ campaign, me, members = [], pages = [], chi
               background: 'var(--bg-card)', border: '1px solid var(--border)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px',
             }}>
-              {campaign.icon ? <img src={campaign.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎲'}
+              {campaign.icon ? <SmartImg cutoutStyle={{ filter: 'none' }} src={campaign.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎲'}
             </span>
             <span style={{ minWidth: 0 }}>
               <div style={{
@@ -1106,6 +1128,8 @@ export default function WikiLayout({ campaign, me, members = [], pages = [], chi
               <SectionLabel>Dirección</SectionLabel>
               <NavItem href={`${base}/tablas`} iconKey="dice" label="Herramientas del DM" active={path === `${base}/tablas`} />
               {combatItem}
+              <NavItem href={`${base}/explorador`} iconKey="tree" label="Explorador de páginas" active={path === `${base}/explorador`} />
+              <NavItem href={`${base}/imagenes`} iconKey="images" label="Imágenes" active={path === `${base}/imagenes`} />
               <NavItem href={`${base}/importar`} iconKey="upload" label="Subir notas" active={path === `${base}/importar`} />
               <NavButton iconKey="megaphone" label="Enseñar ahora" onClick={() => { setDrawerOpen(false); window.dispatchEvent(new CustomEvent('arcanum:show', { detail: {} })); }} />
             </>

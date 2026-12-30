@@ -7,6 +7,7 @@ import WikiContent from '../../../components/WikiContent';
 import { Button, ErrorText, Input, Label, Loading, Modal } from '../../../components/ui';
 import { api } from '../../../lib/client';
 import { wikiHref } from '../../../lib/wiki';
+import SmartImg from '../../../components/SmartImg';
 
 const textarea = {
   width: '100%', minHeight: '120px', background: 'var(--bg-input)', border: '1px solid var(--border-input)', borderRadius: '8px',
@@ -135,7 +136,8 @@ function EventModal({ open, onClose, ctx, event, eras, onSaved }) {
           <div>
             <Label hint="opcional">Imagen</Label>
             <ImagePicker url={event.imageUrl} name={f.title} square size={64}
-              uploadUrl={`${apiBase}/${event.id}/image`} onDone={() => onSaved(event.id, false, true)} label="Cambiar imagen" />
+              uploadUrl={`${apiBase}/${event.id}/image`} onDone={() => onSaved(event.id, false, true)} label="Cambiar imagen"
+              crop={{ aspects: [['16:9', 16 / 9], ['4:3', 4 / 3], ['1:1', 1]], previews: [] }} />
           </div>
         )}
         {isNew && <div style={{ color: 'var(--text-6)', fontSize: '12px' }}>Después de crearlo podrás añadirle una imagen.</div>}
@@ -168,7 +170,7 @@ function EventCard({ event, ctx, highlighted, onEdit, onReveal }) {
         boxShadow: highlighted ? '0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent)' : 'none',
       }}>
         {event.imageUrl && (
-          <img src={event.imageUrl} alt="" style={{ width: '220px', maxWidth: '100%', minHeight: '150px', objectFit: 'cover', flex: '0 0 auto' }} />
+          <SmartImg src={event.imageUrl} alt="" style={{ width: '220px', maxWidth: '100%', minHeight: '150px', objectFit: 'cover', flex: '0 0 auto' }} />
         )}
         <div style={{ padding: '16px 18px', flex: '1 1 300px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>

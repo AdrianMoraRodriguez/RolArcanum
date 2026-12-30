@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { api } from '../lib/client';
+import SmartImg from './SmartImg';
 
 // Desplegable de la cabecera para saltar entre tus campañas.
 export default function CampaignSelector({ current }) {
@@ -30,7 +31,7 @@ export default function CampaignSelector({ current }) {
       background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontSize: Math.round(size * 0.6),
     }}>
-      {src ? <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎲'}
+      {src ? <SmartImg cutoutStyle={{ filter: 'none' }} src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎲'}
     </span>
   );
 

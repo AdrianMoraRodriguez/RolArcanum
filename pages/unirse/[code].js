@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { Button, ErrorText, Input, Label, RoleBadge, font } from '../../components/ui';
+import { Button, ErrorText, Input, PasswordInput, Label, RoleBadge, font } from '../../components/ui';
 import { BRAND, BrandScreen, Emblem, OrnateCard, Wordmark, goldButton } from '../../components/brand/Brand';
 import { api } from '../../lib/client';
 
@@ -130,13 +130,13 @@ export default function JoinPage() {
               </div>
               <div>
                 <Label hint={mode === 'register' ? 'mínimo 8 caracteres' : undefined}>Contraseña</Label>
-                <Input type="password" value={password} onChange={e => setPassword(e.target.value)}
+                <PasswordInput value={password} onChange={e => setPassword(e.target.value)}
                   autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
               </div>
               {mode === 'register' && (
                 <div>
                   <Label>Repite la contraseña</Label>
-                  <Input type="password" value={password2} onChange={e => setPassword2(e.target.value)} autoComplete="new-password" />
+                  <PasswordInput value={password2} onChange={e => setPassword2(e.target.value)} autoComplete="new-password" />
                 </div>
               )}
               <ErrorText>{error}</ErrorText>

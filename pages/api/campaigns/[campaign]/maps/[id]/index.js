@@ -23,7 +23,7 @@ export default apiHandler({
     ]);
     const vision = await mapVision(map, tokens);
     res.setHeader('Cache-Control', 'private, no-store');
-    res.status(200).json({ map: mapPayload(map, member, vision), tokens: visibleTokens(tokens, member, vision), active: c.active_map_id === map.id });
+    res.status(200).json({ map: mapPayload(map, member, vision, tokens), tokens: visibleTokens(tokens, member, vision), active: c.active_map_id === map.id });
   },
 
   PATCH: async (req, res) => {
@@ -54,7 +54,7 @@ export default apiHandler({
     const tokens = await loadTokens(map.id);
     const vision = await mapVision(saved, tokens);
     await broadcast(member.campaignId, 'map', { mapId: map.id });
-    res.status(200).json({ map: mapPayload(saved, member, vision), tokens: visibleTokens(tokens, member, vision) });
+    res.status(200).json({ map: mapPayload(saved, member, vision, tokens), tokens: visibleTokens(tokens, member, vision) });
   },
 
   DELETE: async (req, res) => {

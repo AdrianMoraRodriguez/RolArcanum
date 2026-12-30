@@ -12,6 +12,7 @@ import MapBoard, { tokenColor } from '../../../components/map/MapBoard';
 import {
   LightPanel, MapSettings, MovementField, NewTokenModal, PING_COOLDOWN_MS, PING_MODES, PING_MS, POLL_MS, TokenLightControls, namedImage, subGroup, toolBtn,
 } from '../../../components/map/MapTools';
+import { EffectsModal, ZonePanel, effectById } from '../../../components/map/Zones';
 import { AddEnemiesModal, CONDITIONS, CombatantCard, EditCombatantModal, chip, uid } from '../../../components/combat/Enemies';
 import { Button, ErrorText, Input, Label, Loading, Modal } from '../../../components/ui';
 import { api } from '../../../lib/client';
@@ -66,6 +67,10 @@ function Combat({ ctx }) {
   const [wallDoor, setWallDoor] = useState(false);
   const [eraser, setEraser] = useState(false);
   const [selectedLightId, setSelectedLightId] = useState(null);
+  const [effects, setEffects] = useState([]);
+  const [effectsOpen, setEffectsOpen] = useState(false);
+  const [zoneTool, setZoneTool] = useState({ effect: 'fuego', shape: 'circle', angle: 60, width: 1 });
+  const [selectedZoneId, setSelectedZoneId] = useState(null);
   const [notice, setNotice] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [remoteDrags, setRemoteDrags] = useState({});
@@ -189,8 +194,14 @@ function Combat({ ctx }) {
     setTimeout(() => setPings(l => l.filter(x => x.id !== id)), PING_MS);
   }, []);
 
+  const loadEffects = useCallback(async () => {
+    try { setEffects((await api(`${base}/zone-effects`, { redirectOn401: false })).effects); } catch { /* se reintenta al volver */ }
+  }, [base]);
+  useEffect(() => { loadEffects(); }, [loadEffects]);
+
   useEffect(() => onLive((event, p) => {
     const current = mapRef.current?.id;
+    if (event === 'effects') { loadEffects(); return; }
     if (event === 'resync') { if (current) loadMap(current); return; }
     if (event === 'encounter') { if (isDM && p?.encounterId === encRef.current?.id) openEncounter(p.encounterId); return; }
     if (!p || p.mapId !== current) return;
@@ -204,7 +215,7 @@ function Combat({ ctx }) {
     } else if (event === 'token-del') setTokens(l => l.filter(x => x.id !== p.id));
     else if (event === 'drag') setRemoteDrags(d => ({ ...d, [p.id]: { x: p.x, y: p.y } }));
     else if (event === 'ping') addPing(p);
-  }), [isDM, loadMap, openEncounter, addPing]);
+  }), [isDM, loadMap, openEncounter, addPing, loadEffects]);
 
   useEffect(() => {
     if (live.status === 'live' || !mapId) return undefined;
@@ -291,6 +302,45 @@ function Combat({ ctx }) {
       if (map.fog?.enabled && (body.light !== undefined || body.hidden !== undefined)) loadMap(map.id);
     } catch (err) { setError(err.message); }
   };
+
+  // ── Zonas (hechizos, humo, fuego…)
+  const zoneCall = async (method, body, query = '') => {
+    try {
+      const res = await api(`${base}/maps/${mapRef.current.id}/zones${query}`, { method, body });
+      setMap(res.map);
+      setTokens(res.tokens.map(t => { const mine = pendingMoves.current.get(t.id); return mine ? { ...t, ...mine } : t; }));
+      return res;
+    } catch (err) { setError(err.message); loadMap(mapRef.current.id); return null; }
+  };
+  const createZone = async z => {
+    const before = new Set((mapRef.current.zones || []).map(x => x.id));
+    const res = await zoneCall('POST', { zone: z });
+    const made = res?.map?.zones?.find(x => !before.has(x.id));
+    if (made) setSelectedZoneId(made.id);
+  };
+  const zoneTimers = useRef({});
+  // `preview`: solo en pantalla (deslizadores); sin él, se guarda.
+  const patchZone = (id, patch, preview = false) => {
+    setMap(m => ({ ...m, zones: (m.zones || []).map(z => (z.id === id ? { ...z, ...patch, ...(preview || 'size' in patch || 'dir' in patch || 'shape' in patch || 'angle' in patch || 'width' in patch ? { poly: null, origin: null } : {}) } : z)) }));
+    if (preview) return;
+    // Los cambios seguidos de una zona se juntan en un solo guardado.
+    const t = zoneTimers.current[id] || (zoneTimers.current[id] = { patch: {} });
+    t.patch = { ...t.patch, ...patch };
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => { const body = t.patch; delete zoneTimers.current[id]; zoneCall('PATCH', { id, ...body }); }, 'name' in patch ? 300 : 0);
+  };
+  const moveZone = (id, x, y) => patchZone(id, { x, y });
+  const deleteZone = async id => { setSelectedZoneId(null); await zoneCall('DELETE', undefined, `?zone=${encodeURIComponent(id)}`); };
+  const nextRound = async () => {
+    const res = await zoneCall('PUT', { round: 'next' });
+    if (res?.ended?.length) { setNotice(`Se acaba: ${res.ended.join(', ')}`); setTimeout(() => setNotice(null), 3500); }
+  };
+  const effectsApi = async (method, body) => {
+    const res = await api(`${base}/zone-effects${method === 'DELETE' ? `?id=${encodeURIComponent(body.id)}` : ''}`, { method, body: method === 'DELETE' ? undefined : body });
+    setEffects(res.effects);
+    return res;
+  };
+  const canEditZone = useCallback(z => isDM || z.owner === me, [isDM, me]);
 
   const removeToken = async token => {
     // Un enemigo del combate se quita de la lista (y su ficha con él).
@@ -473,8 +523,14 @@ function Combat({ ctx }) {
     ['move', '✋', 'Mover'],
     ['ruler', '📏', 'Regla'],
     ...(isDM || pingMode !== 'off' ? [['ping', '📍', 'Señalar']] : []),
+    ['zones', '🔥', 'Zonas'],
     ...(isDM && map?.fog?.enabled ? [['fog', '🌫️', 'Niebla'], ['walls', '🧱', 'Paredes'], ['lights', '💡', 'Luces']] : []),
   ];
+  const zones = map?.zones || [];
+  const selectedZone = zones.find(z => z.id === selectedZoneId) || null;
+  const usableEffects = effects.filter(e => e.status === 'approved');
+  const pendingEffects = effects.filter(e => !e.builtin && e.status === 'pending' && (isDM || e.owner === me)).length;
+  const showRound = zones.some(z => z.rounds) || (isDM && mode === 'zones');
   const selectedLight = isDM && mode === 'lights' ? (map?.lights || []).find(l => l.id === selectedLightId) : null;
   const canEditToken = t => t && (isDM || (t.kind === 'pc' && t.owner === me));
 
@@ -556,6 +612,8 @@ function Combat({ ctx }) {
                 onSelect={setSelectedId} onMove={moveToken} onPing={ping}
                 onFogShape={onFogShape} onFogErase={onFogErase} onWallsChange={onWallsChange} onLightsChange={onLightsChange} onSelectLight={setSelectedLightId}
                 onDragLive={dragLive}
+                zones={zones} effects={effects} zoneTool={zoneTool} selectedZoneId={selectedZoneId} canEditZone={canEditZone}
+                onZoneCreate={createZone} onZoneMove={moveZone} onSelectZone={setSelectedZoneId}
               />
 
               <input ref={quickFileRef} type="file" accept="image/*" hidden onChange={e => { uploadMapImage(e.target.files?.[0]); e.target.value = ''; }} />
@@ -619,6 +677,32 @@ function Combat({ ctx }) {
                       ))}
                     </span>
                   )}
+                  {!isDM && showRound && <span style={{ ...toolBtn(false), cursor: 'default' }} title="Ronda del combate">Ronda {map.round || 1}</span>}
+                  {mode === 'zones' && (
+                    <>
+                      <span style={subGroup}>
+                        <select value={zoneTool.effect} onChange={e => setZoneTool(t => ({ ...t, effect: e.target.value }))} aria-label="Efecto de la zona"
+                          style={{ ...toolBtn(false), padding: '0 8px', maxWidth: 170 }}>
+                          {usableEffects.map(e => <option key={e.id} value={e.id}>{e.emoji} {e.name}</option>)}
+                        </select>
+                        <button type="button" style={toolBtn(effectsOpen)} onClick={() => setEffectsOpen(true)} title="Efectos: crear los tuyos y (DM) aceptar los de los jugadores">
+                          ✨<span className="wl-hide-mobile">Efectos</span>
+                          {pendingEffects > 0 && <span style={{ background: '#f59e0b', color: '#111', borderRadius: 99, fontSize: 10.5, fontWeight: 800, padding: '0 5px', marginLeft: 2 }}>{pendingEffects}</span>}
+                        </button>
+                      </span>
+                      <span style={subGroup}>
+                        {[['circle', '◯', 'Círculo: arrastra desde el centro'], ['cone', '◣', 'Cono: arrastra desde el vértice'], ['square', '▢', 'Cuadrado: arrastra desde el centro'], ['line', '╱', 'Línea: arrastra desde el origen']].map(([k, icon, label]) => (
+                          <button key={k} type="button" style={toolBtn(zoneTool.shape === k)} onClick={() => setZoneTool(t => ({ ...t, shape: k }))} title={label} aria-label={label}>{icon}</button>
+                        ))}
+                        {zoneTool.shape === 'cone' && [30, 60, 90].map(a => (
+                          <button key={a} type="button" style={{ ...toolBtn(zoneTool.angle === a), minWidth: 40, padding: '0 8px' }} onClick={() => setZoneTool(t => ({ ...t, angle: a }))}>{a}°</button>
+                        ))}
+                        {zoneTool.shape === 'line' && [1, 2].map(w => (
+                          <button key={w} type="button" style={{ ...toolBtn(zoneTool.width === w), minWidth: 40, padding: '0 8px' }} onClick={() => setZoneTool(t => ({ ...t, width: w }))}>{w}▮</button>
+                        ))}
+                      </span>
+                    </>
+                  )}
                   {mode === 'walls' && (
                     <span style={subGroup}>
                       <button type="button" style={toolBtn(!wallDoor && !eraser)} onClick={() => { setWallDoor(false); setEraser(false); }}>🧱 Pared</button>
@@ -629,6 +713,11 @@ function Combat({ ctx }) {
                 </div>
                 {isDM && (
                   <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px', pointerEvents: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {showRound && (
+                      <button type="button" style={toolBtn(false)} onClick={nextRound} title="Pasar de ronda: las zonas con duración pierden una ronda">
+                        <span>Ronda {map.round || 1}</span><span aria-hidden>▶</span>
+                      </button>
+                    )}
                     <button type="button" style={toolBtn(false)} onClick={() => addTokens({ players: true })} title="Poner las fichas de los PJ que falten">🧝<span className="wl-hide-mobile">PJ</span></button>
                     <button type="button" style={toolBtn(false)} onClick={() => setNewTokenOpen(true)} title="Ficha suelta: PNJ, objeto, trampa…">＋<span className="wl-hide-mobile">Ficha</span></button>
                     <button type="button" style={toolBtn(settingsOpen)} onClick={() => setSettingsOpen(o => !o)} title="Imagen, cuadrícula y niebla">⚙️<span className="wl-hide-mobile">Ajustes</span></button>
@@ -649,7 +738,12 @@ function Combat({ ctx }) {
 
               {/* Ficha seleccionada / ayuda */}
               <div style={{ position: 'absolute', left: 10, bottom: 10, right: 90, zIndex: 100, display: 'flex', pointerEvents: 'none' }}>
-                {selectedLight ? (
+                {selectedZone && mode === 'zones' ? (
+                  <ZonePanel zone={selectedZone} effects={effects} tokens={tokens} editable={canEditZone(selectedZone)} isDM={isDM} me={me}
+                    unit={map.grid?.unit ? { size: map.grid.unit, label: map.grid.unitLabel || '' } : null}
+                    onChange={(patch, preview) => patchZone(selectedZone.id, patch, preview)}
+                    onDelete={() => deleteZone(selectedZone.id)} onClose={() => setSelectedZoneId(null)} />
+                ) : selectedLight ? (
                   <LightPanel light={selectedLight} onChange={patch => patchLight(selectedLight.id, patch)}
                     onDelete={() => { onLightsChange((map.lights || []).filter(l => l.id !== selectedLight.id)); setSelectedLightId(null); }}
                     onClose={() => setSelectedLightId(null)} />
@@ -703,6 +797,7 @@ function Combat({ ctx }) {
                           : wallDoor ? 'Toca los dos extremos de la puerta · clic en 🚪 para abrirla o cerrarla'
                             : 'Toca para ir poniendo esquinas · doble clic o Esc para terminar')}
                         {mode === 'lights' && 'Toca para poner una luz · arrastra una luz para moverla'}
+                        {mode === 'zones' && `Arrastra para poner ${effectById(effects, zoneTool.effect).name.toLowerCase()} (desde una ficha sale de ella) · toca una zona para cambiarla`}
                       </>
                     )}
                   </div>
@@ -795,6 +890,7 @@ function Combat({ ctx }) {
           </Modal>
         </>
       )}
+      {effectsOpen && <EffectsModal effects={effects} isDM={isDM} me={me} api={effectsApi} onClose={() => setEffectsOpen(false)} />}
     </div>
   );
 }

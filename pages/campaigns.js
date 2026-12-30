@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import AppHeader from '../components/AppHeader';
 import { Badge, Button, ErrorText, Input, Label, Loading, Modal, RoleBadge, Screen, font } from '../components/ui';
 import { api } from '../lib/client';
+import SmartImg from '../components/SmartImg';
 
 function CampaignCard({ campaign }) {
   return (
@@ -24,7 +25,7 @@ function CampaignCard({ campaign }) {
             overflow: 'hidden', flexShrink: 0, fontSize: '26px',
           }}>
             {campaign.icon
-              ? <img src={campaign.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <SmartImg cutoutStyle={{ filter: 'none' }} src={campaign.icon} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : '🎲'}
           </div>
           {campaign.unread > 0 && <Badge tone="warn">{campaign.unread} sin leer</Badge>}

@@ -13,6 +13,6 @@ export default apiHandler({
     const view = row && member.role !== 'dm' && row.duration_seconds ? (await loadViews([id], member.username)).get(id) : null;
     const allowed = row && (member.role === 'dm' || ((!row.recipients?.length || row.recipients.includes(member.username)) && !isExpired(row, Date.now(), view)));
     if (!allowed) throw new HttpError(404, 'Sin imagen');
-    await sendImage(res, row.image_path, { raw: req.query.raw === '1' });
+    await sendImage(res, row.image_path, { raw: req.query.raw === '1', stable: false });
   },
 });

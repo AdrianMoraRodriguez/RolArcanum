@@ -11,6 +11,7 @@ import RevealModal from '../../../../components/RevealModal';
 import IndexAppearanceModal from '../../../../components/IndexAppearanceModal';
 import { IndexPageIcon } from '../../../../components/WikiLayout';
 import { hpRangeLabel } from '../../../../lib/enemies';
+import SmartImg from '../../../../components/SmartImg';
 
 // ─── Hub card (shown on hub pages instead of content) ─────────────────────────
 function HubCard({ href, icon, label, description, available }) {
@@ -454,9 +455,10 @@ function WikiPageView({ ctx }) {
           <div>
             {hubImageUrl && (
               <div style={{ marginBottom: '28px' }}>
-                <img
+                <SmartImg
                   src={hubImageUrl}
                   alt={page.title}
+                  cutoutStyle={{ border: 'none', filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' }}
                   style={{
                     width: '280px', height: '280px', objectFit: 'cover', objectPosition: 'top center',
                     borderRadius: '10px', border: '1px solid var(--border-card)', display: 'block',

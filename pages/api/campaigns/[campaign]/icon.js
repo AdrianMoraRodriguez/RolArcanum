@@ -1,5 +1,6 @@
 import { apiHandler, HttpError, requireMember, readRawBody, db, check } from '../../../../lib/api';
-import { bucket, mimeFromName, signedUrl } from '../../../../lib/storage';
+import { bucket, mimeFromName } from '../../../../lib/storage';
+import { mediaUrl } from '../../../../lib/mediaUrl';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const ICON_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'];
@@ -14,9 +15,8 @@ export default apiHandler({
       await db().from('campaigns').select('icon_url').eq('id', member.campaignId).single()
     );
     if (!campaign.icon_url?.startsWith('storage:')) throw new HttpError(404, 'Sin icono');
-    const url = await signedUrl(campaign.icon_url.slice('storage:'.length), 3600);
-    if (!url) throw new HttpError(404, 'Sin icono');
-    res.setHeader('Cache-Control', 'private, max-age=600');
+    const url = mediaUrl(campaign.icon_url.slice('storage:'.length), { w: req.query.w });
+    res.setHeader('Cache-Control', 'private, max-age=21600');
     res.redirect(302, url);
   },
 

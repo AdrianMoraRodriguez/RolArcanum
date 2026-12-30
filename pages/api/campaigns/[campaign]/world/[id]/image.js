@@ -14,7 +14,7 @@ export default apiHandler({
     const member = await requireMember(req, req.query.campaign);
     const map = await requireWorld(member, req.query.id);
     if (!map.image_path) throw new HttpError(404, 'El mapa no tiene imagen');
-    await sendImage(res, map.image_path, { raw: req.query.raw === '1' });
+    await sendImage(res, map.image_path, { raw: req.query.raw === '1', w: req.query.w });
   },
 
   POST: async (req, res) => {

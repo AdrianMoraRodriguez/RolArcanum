@@ -145,7 +145,8 @@ function Profile({ ctx }) {
                   <Label>Imagen</Label>
                   {profile.persona ? (
                     <ImagePicker url={profile.persona.imageUrl} name={profile.persona.name} square size={72}
-                      uploadUrl={`${api_}/persona-image`} onDone={refresh} label="Cambiar imagen" />
+                      uploadUrl={`${api_}/persona-image`} onDone={refresh} label="Cambiar imagen"
+                      crop={{ aspects: [['1:1', 1], ['4:3', 4 / 3], ['3:4', 3 / 4]], previews: [{ label: 'Retrato', w: 64, h: 64 }, { label: 'Tarjeta', w: 84, h: 63 }] }} />
                   ) : (
                     <div style={{ color: 'var(--text-6)', fontSize: '12.5px' }}>Ponle nombre y guarda; luego podrás subirle una imagen.</div>
                   )}

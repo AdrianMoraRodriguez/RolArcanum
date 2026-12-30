@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AppHeader from '../components/AppHeader';
-import { Badge, Button, Card, ErrorText, Input, Label, Loading, copyToClipboard, font } from '../components/ui';
+import { Badge, Button, Card, ErrorText, Input, PasswordInput, Label, Loading, copyToClipboard, font } from '../components/ui';
 import { api } from '../lib/client';
 import ImagePicker from '../components/ImagePicker';
 import AppSettingsCard from '../components/AppSettingsCard';
@@ -34,9 +34,9 @@ function PasswordCard() {
     <Card>
       <h2 style={{ color: 'var(--text-1)', fontSize: '16px', margin: '0 0 16px' }}>Cambiar contraseña</h2>
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '360px' }}>
-        <div><Label>Contraseña actual</Label><Input type="password" value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" /></div>
-        <div><Label hint="mínimo 8 caracteres">Nueva contraseña</Label><Input type="password" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" /></div>
-        <div><Label>Repite la nueva contraseña</Label><Input type="password" value={next2} onChange={e => setNext2(e.target.value)} autoComplete="new-password" /></div>
+        <div><Label>Contraseña actual</Label><PasswordInput value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" /></div>
+        <div><Label hint="mínimo 8 caracteres">Nueva contraseña</Label><PasswordInput value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" /></div>
+        <div><Label>Repite la nueva contraseña</Label><PasswordInput value={next2} onChange={e => setNext2(e.target.value)} autoComplete="new-password" /></div>
         <ErrorText>{error}</ErrorText>
         {done && <div style={{ color: '#86efac', fontSize: '13px' }}>✓ Contraseña cambiada</div>}
         <div><Button type="submit" variant="primary" disabled={busy || !current || !next}>{busy ? 'Guardando…' : 'Cambiar contraseña'}</Button></div>
@@ -120,7 +120,8 @@ export default function AccountPage() {
         <Card>
           <h2 style={{ color: 'var(--text-1)', fontSize: '16px', margin: '0 0 6px' }}>Foto de perfil</h2>
           <p style={{ color: 'var(--text-5)', fontSize: '13px', margin: '0 0 14px' }}>Sale en los mensajes, en Participantes y en tu perfil de cada campaña.</p>
-          <ImagePicker url={me.avatarUrl} name={me.username} uploadUrl="/api/me/avatar" onDone={load} size={80} />
+          <ImagePicker url={me.avatarUrl} name={me.username} uploadUrl="/api/me/avatar" onDone={load} size={80}
+            crop={{ aspects: [['1:1', 1]], round: true, previews: [{ label: 'Perfil', w: 72, h: 72, round: true }, { label: 'Mensajes', w: 32, h: 32, round: true }] }} />
         </Card>
         <AppSettingsCard />
         <PasswordCard />
