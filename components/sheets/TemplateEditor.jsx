@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, Card, ErrorText, Select } from '../ui';
 import { api } from '../../lib/client';
 import { COLUMN_TYPES, FIELD_TYPES, SHEET_PRESETS, allFields, makeFieldId } from '../../lib/sheetTemplates';
+import { COMPANION_PRESETS } from '../../lib/companionTemplates';
 
 const box = { background: 'var(--bg-input)', border: '1px solid var(--border-input)', borderRadius: '7px', padding: '6px 9px', color: 'var(--text-1)', fontSize: '13px', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' };
 const iconBtn = { background: 'none', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text-4)', cursor: 'pointer', fontSize: '12px', padding: '3px 7px', lineHeight: 1.2 };
@@ -139,13 +140,28 @@ function FieldRow({ field, index, count, onChange, onMove, onRemove }) {
   );
 }
 
-export default function TemplateEditor({ ctx }) {
-  const current = ctx.campaign.sheetTemplate;
+// kind: 'sheet' (fichas de personaje) o 'companion' (compañeros).
+const KINDS = {
+  sheet: {
+    presets: SHEET_PRESETS, endpoint: 'sheet-template', anchor: 'plantilla', title: 'Plantilla de fichas',
+    intro: 'Define qué tiene la ficha de personaje en esta campaña.', key: 'sheetTemplate',
+  },
+  companion: {
+    presets: COMPANION_PRESETS, endpoint: 'companion-template', anchor: 'plantilla-companeros', title: '🐾 Plantilla de compañeros',
+    intro: 'Qué tiene la ficha de un familiar, mascota, montura o invocación (va dentro de la ficha de su personaje). La primera barra es su vida en el combate.',
+    key: 'companionTemplate',
+  },
+};
+
+export default function TemplateEditor({ ctx, kind = 'sheet' }) {
+  const K = KINDS[kind] || KINDS.sheet;
+  const SHEET_PRESETS = K.presets; // eslint-disable-line no-shadow
+  const current = ctx.campaign[K.key] || { sections: [] };
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [newField, setNewField] = useState({});   // sección → { label, type }
-  const apiUrl = `/api/campaigns/${encodeURIComponent(ctx.campaign.id)}/sheet-template`;
+  const apiUrl = `/api/campaigns/${encodeURIComponent(ctx.campaign.id)}/${K.endpoint}`;
 
   const presetName = SHEET_PRESETS[current?.preset]?.name || 'Personalizada';
 
@@ -188,10 +204,10 @@ export default function TemplateEditor({ ctx }) {
   };
 
   return (
-    <Card id="plantilla">
-      <h2 style={{ color: 'var(--text-1)', fontSize: '16px', fontWeight: 700, margin: '0 0 6px' }}>Plantilla de fichas</h2>
+    <Card id={K.anchor}>
+      <h2 style={{ color: 'var(--text-1)', fontSize: '16px', fontWeight: 700, margin: '0 0 6px' }}>{K.title}</h2>
       <p style={{ color: 'var(--text-5)', fontSize: '13px', margin: '0 0 14px', lineHeight: 1.5 }}>
-        Define qué tiene la ficha de personaje en esta campaña. Ahora mismo: <strong style={{ color: 'var(--text-2)' }}>{presetName}</strong>
+        {K.intro} Ahora mismo: <strong style={{ color: 'var(--text-2)' }}>{presetName}</strong>
         {' '}({allFields(current).length} campos en {current?.sections?.length || 0} secciones).
       </p>
 

@@ -11,7 +11,7 @@ import { conePoints, decodeExplored, exploredAt, isVisibleAt, shapePolygon } fro
 import { zonePolygon } from '../../lib/zones';
 import { ZoneLayer } from './Zones';
 
-const KIND_COLOR = { pc: '#e8b04a', npc: '#94a3b8', enemy: '#ef4444' };
+const KIND_COLOR = { pc: '#e8b04a', npc: '#94a3b8', enemy: '#ef4444', companion: '#a78bfa' };
 const LONG_PRESS_MS = 550;
 const MOVE_SLOP = 6;
 const RULER_LINGER_MS = 2500;
@@ -628,7 +628,7 @@ const MapBoard = forwardRef(function MapBoard({
           return (
             <TokenView
               key={t.id} t={t} x={pos.x} y={pos.y} d={d} inv={inv}
-              mine={t.kind === 'pc' && t.owner === me} selected={selected} dragging={dragging}
+              mine={(t.kind === 'pc' || t.kind === 'companion') && t.owner === me} selected={selected} dragging={dragging}
               grab={mode === 'move' && canMove(t)} unseen={unseenIds.has(t.id)}
               showLabel={d * view.s >= 26 || selected}
             />
@@ -639,7 +639,7 @@ const MapBoard = forwardRef(function MapBoard({
         {fogLayer}
 
         {/* Los PJ siempre se ven, aunque estén en la niebla */}
-        {img && fogOn && !isDM && tokens.filter(t => t.kind === 'pc' && !isVisibleAt({ x: t.x, y: t.y }, vision)).map(t => {
+        {img && fogOn && !isDM && tokens.filter(t => (t.kind === 'pc' || t.kind === 'companion') && !isVisibleAt({ x: t.x, y: t.y }, vision)).map(t => {
           const pos = drag?.id === t.id ? drag : remoteDrags[t.id] || t;
           const d = tokenPx * (t.size || 1);
           return (
@@ -786,6 +786,14 @@ const TokenView = memo(function TokenView({ t, x, y, d, inv, mine, selected, dra
         {!t.image && initials(t.label)}
       </div>
       {t.defeated && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: d * 0.5, pointerEvents: 'none' }}>💀</div>}
+      {t.companion?.hp && t.companion.hp.max > 0 && (
+        <div style={{ position: 'absolute', left: '12%', right: '12%', bottom: -Math.max(2, d * 0.04), height: Math.max(3, d * 0.07), borderRadius: 99, background: 'rgba(0,0,0,0.7)', overflow: 'hidden', pointerEvents: 'none' }}>
+          <div style={{ width: `${Math.max(0, Math.min(100, (t.companion.hp.current / t.companion.hp.max) * 100))}%`, height: '100%', background: t.companion.hp.current / t.companion.hp.max > 0.5 ? '#22c55e' : t.companion.hp.current / t.companion.hp.max > 0.25 ? '#f59e0b' : '#ef4444' }} />
+        </div>
+      )}
+      {t.companion?.conditions?.length > 0 && (
+        <div title={t.companion.conditions.join(', ')} style={{ position: 'absolute', left: -d * 0.08, top: -d * 0.08, minWidth: Math.max(12, d * 0.3), height: Math.max(12, d * 0.3), borderRadius: 99, background: '#b91c1c', color: '#fff', fontSize: Math.max(9, d * 0.18), fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', border: '1px solid #fff' }}>{t.companion.conditions.length}</div>
+      )}
       {t.light?.on && <div style={{ position: 'absolute', right: -d * 0.08, top: -d * 0.08, fontSize: Math.max(10, d * 0.28), pointerEvents: 'none', filter: 'drop-shadow(0 0 4px #fbbf24)' }}>🔥</div>}
       {mine && !t.defeated && (
         <div style={{ position: 'absolute', inset: -d * 0.12, borderRadius: '50%', border: `${2 * inv}px solid ${color}`, opacity: 0.7, animation: 'arcanum-mine 2s ease-in-out infinite', pointerEvents: 'none' }} />

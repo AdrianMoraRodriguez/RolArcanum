@@ -6,13 +6,13 @@
 //   DELETE (DM)   (si es un enemigo del combate, también sale del combate)
 
 import { apiHandler, HttpError, requireMember, db, check } from '../../../../../../../lib/api';
-import { TOKEN_COLUMNS, loadTokens, mapVision, normalizeFog, playersSee, requireMap, visionFor, sanitizeTokenInput, tokenPayload } from '../../../../../../../lib/maps';
+import { attachCompanions, tokenColumns, loadTokens, mapVision, normalizeFog, playersSee, requireMap, visionFor, sanitizeTokenInput, tokenPayload } from '../../../../../../../lib/maps';
 import { broadcast } from '../../../../../../../lib/liveServer';
 import { normalizeZones } from '../../../../../../../lib/zones';
 
 async function requireToken(map, tid) {
   if (typeof tid !== 'string' || !/^[0-9a-f-]{36}$/i.test(tid)) throw new HttpError(404, 'Ficha no encontrada');
-  const t = check(await db().from('map_tokens').select(TOKEN_COLUMNS).eq('id', tid).eq('map_id', map.id).maybeSingle());
+  const t = check(await db().from('map_tokens').select(await tokenColumns()).eq('id', tid).eq('map_id', map.id).maybeSingle());
   if (!t) throw new HttpError(404, 'Ficha no encontrada');
   return t;
 }
@@ -28,11 +28,14 @@ export default apiHandler({
       // Lo que el jugador no ve no existe para él.
       const before = fogOn ? await mapVision(map, await loadTokens(map.id)) : null;
       if (!playersSee(token, visionFor(before, member))) throw new HttpError(404, 'Ficha no encontrada');
-      if (token.kind !== 'pc' || token.owner !== member.username) throw new HttpError(403, 'Solo puedes mover tu ficha');
+      if ((token.kind !== 'pc' && token.kind !== 'companion') || token.owner !== member.username) throw new HttpError(403, 'Solo puedes mover tu ficha');
     }
     const fields = sanitizeTokenInput(req.body || {}, { dm });
+    // El tamaño de un compañero (una montura grande…) lo elige también su dueño.
+    if (!dm && token.kind === 'companion' && req.body?.size !== undefined) fields.size = sanitizeTokenInput({ size: req.body.size }, { dm: true }).size;
     if (!Object.keys(fields).length) throw new HttpError(400, 'Nada que cambiar');
-    const saved = check(await db().from('map_tokens').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', token.id).select(TOKEN_COLUMNS).single());
+    const saved = check(await db().from('map_tokens').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', token.id).select(await tokenColumns()).single());
+    await attachCompanions([saved], member.campaignId);
     // El movimiento de un PJ se recuerda para los próximos combates.
     if (fields.movement !== undefined && saved.kind === 'pc' && saved.owner) {
       check(await db().from('campaign_members').update({ movement: fields.movement }).eq('campaign_id', member.campaignId).eq('username', saved.owner));
@@ -40,7 +43,8 @@ export default apiHandler({
     if (fogOn) {
       await mapVision(map, await loadTokens(map.id)); // apunta lo explorado
       await broadcast(member.campaignId, 'tokens', { mapId: map.id });
-    } else if (saved.hidden || token.hidden) {
+    } else if (saved.hidden || token.hidden || saved.kind === 'companion') {
+      // (Los compañeros llevan datos que no todos deben ver: que cada uno recargue.)
       // Las fichas ocultas no se anuncian (los jugadores no deben saber de ellas).
       await broadcast(member.campaignId, 'tokens', { mapId: map.id });
     } else {

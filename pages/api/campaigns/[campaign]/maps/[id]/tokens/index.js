@@ -4,7 +4,7 @@
 //   POST { label, color?, image?, size?, hidden?, x, y, kind? } → una ficha suelta
 
 import { apiHandler, HttpError, requireMember, db, check } from '../../../../../../../lib/api';
-import { TOKEN_COLUMNS, layout, loadTokens, mapVision, missingPlayerTokens, normalizeGrid, requireMap, sanitizeTokenInput, snapPoint, tokenPayload } from '../../../../../../../lib/maps';
+import { tokenColumns, layout, loadTokens, mapVision, missingPlayerTokens, normalizeGrid, requireMap, sanitizeTokenInput, snapPoint, tokenPayload } from '../../../../../../../lib/maps';
 import { broadcast } from '../../../../../../../lib/liveServer';
 import { sanitizeCombatants } from '../../../../../../../lib/enemies';
 import { contentForRole, firstImageName } from '../../../../../../../lib/wiki';
@@ -47,7 +47,7 @@ export default apiHandler({
     }
 
     if (!rows.length) return res.status(200).json({ tokens: [] });
-    const saved = check(await db().from('map_tokens').insert(rows).select(TOKEN_COLUMNS));
+    const saved = check(await db().from('map_tokens').insert(rows).select(await tokenColumns()));
     await mapVision(map, [...existing, ...saved]); // los PJ nuevos ya ven a su alrededor
     await broadcast(member.campaignId, 'tokens', { mapId: map.id });
     res.status(201).json({ tokens: saved.map(t => tokenPayload(t, member.campaignId)) });

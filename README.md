@@ -72,6 +72,7 @@ Cada campaña tiene sus jugadores, su tema visual, su plantilla de fichas y su p
 - Plantillas por campaña (D&D 5e, Cosmere RPG, Daggerheart, La Llamada de Cthulhu…) o **hechas a medida**.
 - Tablas, recursos, campos rápidos y **conjuros como tarjetas** desplegables y ordenables.
 - El movimiento de la ficha llega al combate.
+- **Compañeros** (familiares, mascotas, monturas…) dentro de la ficha, con su propia plantilla, retrato, vida y estados, y su ficha en el mapa.
 
 </td>
 </tr>

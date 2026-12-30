@@ -327,6 +327,7 @@ function Settings({ ctx }) {
       {ctx.isDM && <GeneralSection ctx={ctx} />}
       {ctx.isDM && <ThemeEditor ctx={ctx} />}
       {ctx.isDM && <TemplateEditor ctx={ctx} />}
+      {ctx.isDM && <TemplateEditor ctx={ctx} kind="companion" />}
       <MembersSection ctx={ctx} />
       {ctx.isDM && <InvitesSection ctx={ctx} />}
       {ctx.isDM && <BackupCard ctx={ctx} />}

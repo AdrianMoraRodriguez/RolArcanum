@@ -2,7 +2,7 @@
 // Recomprime las imágenes que ya hay en Supabase Storage (bucket campaign-images)
 // para que ocupen menos y gasten menos transferencia.
 //
-//   node tools/optimizar-imagenes.mjs            simulación: dice cuánto se ahorraría
+//   node tools/optimizar-imagenes.mjs            solo mira la lista (no descarga nada)
 //   node tools/optimizar-imagenes.mjs --aplicar  lo hace
 //
 // · Pasa a WebP las PNG/JPEG de más de 200 KB, con el MISMO tamaño en píxeles y
@@ -12,8 +12,9 @@
 // · No toca GIF (animaciones) ni SVG.
 // · Lee NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY de .env.local.
 //
-// Ojo: descarga cada imagen grande una vez (cuenta como transferencia de
-// Supabase, como mucho lo que ocupe el almacén). Hazlo una sola vez.
+// Sin --aplicar solo pide la lista de archivos (casi no gasta transferencia).
+// Con --aplicar descarga cada imagen grande una vez (cuenta como transferencia
+// de Supabase, como mucho lo que ocupen esas imágenes). Hazlo una sola vez.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,7 +79,17 @@ async function main() {
   console.log(`${all.length} archivos · ${mb(total)} en total (el plan gratis permite 1024 MB)\n`);
   const candidates = all.filter(o => o.size >= MIN_BYTES && /^image\/(png|jpe?g|bmp)$/i.test(o.type || '') )
     .sort((a, b) => b.size - a.size);
-  console.log(`${candidates.length} imágenes grandes en PNG/JPEG. ${APPLY ? 'Optimizando…' : 'Calculando (simulación)…'}\n`);
+  const bigTotal = candidates.reduce((a, o) => a + o.size, 0);
+  console.log(`${candidates.length} imágenes de más de 200 KB en PNG/JPEG: ${mb(bigTotal)}.`);
+  if (!APPLY) {
+    for (const o of candidates.slice(0, 15)) console.log(`  ${mb(o.size).padStart(8)}  ${o.path}`);
+    if (candidates.length > 15) console.log(`  … y ${candidates.length - 15} más`);
+    console.log(`\nNo se ha descargado nada. Al recomprimirlas suelen quedarse en un 10-30 %: el almacén`);
+    console.log(`pasaría de ${mb(total)} a unos ${mb(total - bigTotal * 0.75)}. Descargarlas para recomprimirlas gasta ${mb(bigTotal)} de transferencia.`);
+    console.log('\nPara hacerlo: node tools/optimizar-imagenes.mjs --aplicar');
+    return;
+  }
+  console.log('Optimizando…\n');
 
   let before = 0, after = 0, done = 0, skipped = 0;
   const queue = [...candidates];
@@ -110,9 +121,8 @@ async function main() {
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
   console.log(`\n${done} imágenes: ${mb(before)} → ${mb(after)} (ahorro de ${mb(before - after)}${before ? `, ${Math.round((1 - after / before) * 100)} %` : ''}) · ${skipped} no merecían la pena`);
-  console.log(`El almacén pasaría de ${mb(total)} a ${mb(total - before + after)}.`);
-  if (!APPLY) console.log('\nEra una simulación. Para hacerlo: node tools/optimizar-imagenes.mjs --aplicar');
-  else console.log(`\nHecho. Las originales están en ${BACKUP} (con --restaurar se vuelven a subir).`);
+  console.log(`El almacén ha pasado de ${mb(total)} a ${mb(total - before + after)}.`);
+  console.log(`\nHecho. Las originales están en ${BACKUP} (con --restaurar se vuelven a subir).`);
 }
 
 main().catch(err => { console.error(err); process.exit(1); });

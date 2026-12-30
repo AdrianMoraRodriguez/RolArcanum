@@ -2,6 +2,7 @@
 // la lista de imágenes. El navegador descarga las imágenes y monta el zip
 // (así no se choca con el límite de tamaño de respuesta de Vercel).
 
+import { companionImageUrl } from '../../../../lib/companions';
 import { worldImageUrl } from '../../../../lib/world';
 import { apiHandler, requireMember, db, check } from '../../../../lib/api';
 import { listPrefix, nameFromKey } from '../../../../lib/storage';
@@ -40,6 +41,14 @@ export default apiHandler({
     for (const s of sheetList) {
       if (s.image_url) images.push({ zipPath: `Imágenes/Fichas/${s.character_name} (${s.username})`, url: sheetImageUrl(id, s.id, s.image_url), guessExt: true });
     }
+    // Compañeros (sin la migración 022, ninguno).
+    const comps = await db().from('companions').select('id, sheet_id, name, kind, data, conditions, image_url, position, created_at, updated_at').eq('campaign', id);
+    const companionList = comps.error ? [] : comps.data;
+    const sheetName = new Map(sheetList.map(s => [s.id, s]));
+    for (const cp of companionList) {
+      const owner = sheetName.get(cp.sheet_id);
+      if (cp.image_url) images.push({ zipPath: `Imágenes/Compañeros/${cp.name} (${owner?.character_name || 'sin ficha'})`, url: companionImageUrl(id, cp, 0), guessExt: true });
+    }
     const eventList = check(events).map(e => eventPayload(e, member));
     for (const e of eventList) {
       if (e.imageUrl) images.push({ zipPath: `Imágenes/Cronología/${e.title}`, url: e.imageUrl, guessExt: true });
@@ -67,7 +76,7 @@ export default apiHandler({
         persona: m.persona ? { name: m.persona.name, bio: m.persona.bio } : null,
       })),
       pages: check(pages),
-      sheets: sheetList.map(({ image_url: _, ...s }) => s),
+      sheets: sheetList.map(({ image_url: _, ...s }) => ({ ...s, companions: companionList.filter(cp => cp.sheet_id === s.id).map(({ image_url: __, sheet_id: ___, ...cp }) => cp) })),
       events: eventList.map(({ imageUrl: _, ...e }) => e),
       tables: check(tables),
       encounters: encounters.error ? [] : encounters.data,

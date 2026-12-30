@@ -13,6 +13,7 @@ import {
   LightPanel, MapSettings, MovementField, NewTokenModal, PING_COOLDOWN_MS, PING_MODES, PING_MS, POLL_MS, TokenLightControls, namedImage, subGroup, toolBtn,
 } from '../../../components/map/MapTools';
 import { EffectsModal, ZonePanel, effectById } from '../../../components/map/Zones';
+import CompanionControls from '../../../components/map/CompanionControls';
 import { AddEnemiesModal, CONDITIONS, CombatantCard, EditCombatantModal, chip, uid } from '../../../components/combat/Enemies';
 import { Button, ErrorText, Input, Label, Loading, Modal } from '../../../components/ui';
 import { api } from '../../../lib/client';
@@ -68,6 +69,8 @@ function Combat({ ctx }) {
   const [eraser, setEraser] = useState(false);
   const [selectedLightId, setSelectedLightId] = useState(null);
   const [effects, setEffects] = useState([]);
+  const [myCompanions, setMyCompanions] = useState([]);
+  const [companionsOpen, setCompanionsOpen] = useState(false);
   const [effectsOpen, setEffectsOpen] = useState(false);
   const [zoneTool, setZoneTool] = useState({ effect: 'fuego', shape: 'circle', angle: 60, width: 1 });
   const [selectedZoneId, setSelectedZoneId] = useState(null);
@@ -275,7 +278,7 @@ function Combat({ ctx }) {
   const changeOne = next => update(l => l.map(c => (c.id === next.id ? next : c)));
 
   // ── Mapa
-  const canMove = useCallback(t => isDM || (t.kind === 'pc' && t.owner === me), [isDM, me]);
+  const canMove = useCallback(t => isDM || ((t.kind === 'pc' || t.kind === 'companion') && t.owner === me), [isDM, me]);
 
   const moveToken = async (id, x, y) => {
     const before = tokens.find(t => t.id === id);
@@ -341,6 +344,30 @@ function Combat({ ctx }) {
     return res;
   };
   const canEditZone = useCallback(z => isDM || z.owner === me, [isDM, me]);
+
+  // ── Compañeros (familiares, mascotas, monturas…)
+  useEffect(() => {
+    api(`${base}/companions`, { redirectOn401: false }).then(d => setMyCompanions(d.companions || [])).catch(() => {});
+  }, [base]);
+  const toggleCompanion = async c => {
+    const onMap = tokens.some(t => t.companionId === c.id);
+    try {
+      const spawn = !onMap && !tokens.some(t => t.kind === 'pc' && t.owner === c.owner) ? boardRef.current?.center() : null;
+      const res = await api(`${base}/maps/${mapRef.current.id}/companions${onMap ? `?companion=${encodeURIComponent(c.id)}` : ''}`, {
+        method: onMap ? 'DELETE' : 'POST', body: onMap ? undefined : { companionId: c.id, ...(spawn || {}) },
+      });
+      setMap(res.map); setTokens(res.tokens);
+    } catch (err) { setError(err.message); }
+  };
+  // Vida y estados del compañero: se guardan en su ficha.
+  const patchCompanion = async (token, body) => {
+    setTokens(l => l.map(t => (t.id === token.id ? {
+      ...t, companion: { ...t.companion, ...(body.conditions ? { conditions: body.conditions } : {}), ...(body.hp ? { hp: { ...t.companion.hp, ...body.hp } } : {}) },
+    } : t)));
+    const payload = body.conditions ? { conditions: body.conditions } : { data: { [token.companion.hp.field]: { current: body.hp.current, max: body.hp.max } } };
+    try { await api(`${base}/companions/${token.companionId}`, { method: 'PATCH', body: payload }); }
+    catch (err) { setError(err.message); loadMap(mapRef.current.id); }
+  };
 
   const removeToken = async token => {
     // Un enemigo del combate se quita de la lista (y su ficha con él).
@@ -532,7 +559,7 @@ function Combat({ ctx }) {
   const pendingEffects = effects.filter(e => !e.builtin && e.status === 'pending' && (isDM || e.owner === me)).length;
   const showRound = zones.some(z => z.rounds) || (isDM && mode === 'zones');
   const selectedLight = isDM && mode === 'lights' ? (map?.lights || []).find(l => l.id === selectedLightId) : null;
-  const canEditToken = t => t && (isDM || (t.kind === 'pc' && t.owner === me));
+  const canEditToken = t => t && (isDM || ((t.kind === 'pc' || t.kind === 'companion') && t.owner === me));
 
   const pickCombatant = c => {
     const t = tokens.find(x => x.combatantId === c.id);
@@ -677,6 +704,30 @@ function Combat({ ctx }) {
                       ))}
                     </span>
                   )}
+                  {myCompanions.length > 0 && (
+                    <span style={{ position: 'relative', display: 'inline-flex' }}>
+                      <button type="button" style={toolBtn(companionsOpen)} onClick={() => setCompanionsOpen(o => !o)} title="Compañeros: ponerlos o quitarlos del mapa">
+                        <span>🐾</span><span className="wl-hide-mobile">Compañeros</span>
+                      </button>
+                      {companionsOpen && (
+                        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 120, minWidth: 230, maxHeight: 320, overflowY: 'auto', padding: 6, borderRadius: 12, background: 'rgba(12,10,20,0.96)', border: '1px solid rgba(255,255,255,0.15)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}>
+                          {myCompanions.map(c => {
+                            const onMap = tokens.some(t => t.companionId === c.id);
+                            return (
+                              <button key={c.id} type="button" onClick={() => toggleCompanion(c)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 8px', borderRadius: 8, border: 'none', background: onMap ? 'rgba(232,176,74,0.14)' : 'transparent', color: '#fff', cursor: 'pointer', textAlign: 'left' }}>
+                                <span style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: c.imageUrl ? `#111 center / cover url("${c.imageUrl}")` : '#334155', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{c.imageUrl ? '' : '🐾'}</span>
+                                <span style={{ flex: 1, minWidth: 0 }}>
+                                  <span style={{ display: 'block', fontWeight: 700, fontSize: 13 }}>{c.name}</span>
+                                  <span style={{ display: 'block', color: '#9ca3af', fontSize: 11 }}>{[c.kind, isDM ? c.sheetName : null].filter(Boolean).join(' · ')}</span>
+                                </span>
+                                <span style={{ fontSize: 11.5, fontWeight: 700, color: onMap ? '#fca5a5' : 'var(--accent-2, #e8b04a)' }}>{onMap ? 'Quitar' : 'Poner'}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </span>
+                  )}
                   {!isDM && showRound && <span style={{ ...toolBtn(false), cursor: 'default' }} title="Ronda del combate">Ronda {map.round || 1}</span>}
                   {mode === 'zones' && (
                     <>
@@ -754,7 +805,7 @@ function Combat({ ctx }) {
                   }}>
                     <span style={{ color: '#fff', fontWeight: 700, fontSize: '14px' }}>{selected.label}</span>
                     <span style={{ color: '#9ca3af', fontSize: '12px' }}>
-                      {selected.kind === 'pc' ? `PJ de ${selected.owner}` : selected.combatantId ? 'Enemigo' : 'Ficha'}
+                      {selected.kind === 'pc' ? `PJ de ${selected.owner}` : selected.kind === 'companion' ? `${selected.companion?.kind || 'Compañero'} de ${selected.owner}` : selected.combatantId ? 'Enemigo' : 'Ficha'}
                       {isDM && selectedCombatant ? ` · PV ${selectedCombatant.hp}/${selectedCombatant.hpMax}` : ''}
                       {selected.defeated ? ' · derrotado' : ''}
                     </span>
@@ -765,6 +816,10 @@ function Combat({ ctx }) {
                     )}
                     {canEditToken(selected) && map.fog?.enabled && (
                       <TokenLightControls light={selected.light} onChange={light => patchToken(selected.id, { light })} />
+                    )}
+                    {selected.kind === 'companion' && selected.companion && (
+                      <CompanionControls token={selected} canEdit={canEditToken(selected)} onPatch={body => patchCompanion(selected, body)}
+                        onSize={!isDM && canEditToken(selected) ? s => patchToken(selected.id, { size: s }) : null} />
                     )}
                     {isDM && (
                       <>

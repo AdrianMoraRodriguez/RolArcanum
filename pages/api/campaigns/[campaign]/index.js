@@ -3,6 +3,7 @@ import { resolveCampaignIcon } from '../../../../lib/wiki';
 import { removePrefix } from '../../../../lib/storage';
 import { publicThemes } from '../../../../lib/themes';
 import { campaignTemplate } from '../../../../lib/sheetTemplates';
+import { companionTemplate } from '../../../../lib/companionTemplates';
 import { loadMembers } from '../../../../lib/members';
 
 export default apiHandler({
@@ -10,9 +11,11 @@ export default apiHandler({
   GET: async (req, res) => {
     const member = await requireMember(req, req.query.campaign);
 
-    const campaign = check(
-      await db().from('campaigns').select('id, name, icon_url, created_by, themes, sheet_preset, sheet_template').eq('id', member.campaignId).maybeSingle()
-    );
+    const BASE_COLS = 'id, name, icon_url, created_by, themes, sheet_preset, sheet_template';
+    let found = await db().from('campaigns').select(`${BASE_COLS}, companion_preset, companion_template`).eq('id', member.campaignId).maybeSingle();
+    // Sin la migración 022 todavía: sin plantilla de compañero propia.
+    if (found.error) found = await db().from('campaigns').select(BASE_COLS).eq('id', member.campaignId).maybeSingle();
+    const campaign = check(found);
     // Recién borrada (y aún recordado como miembro en esta instancia): no existe.
     if (!campaign) throw new HttpError(404, 'Campaña no encontrada');
     const [members, favorites] = await Promise.all([
@@ -29,6 +32,7 @@ export default apiHandler({
         createdBy: campaign.created_by,
         themes: publicThemes(campaign.themes, campaign.id),
         sheetTemplate: campaignTemplate(campaign),
+        companionTemplate: companionTemplate(campaign),
       },
       me: {
         // «Cualquier jugador» se muestra con un nombre legible (con espacio:
